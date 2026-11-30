@@ -1,4 +1,4 @@
-name: Build and Release Kuro APK
+name: Build and Release Sailys APK
 
 on:
   push:
@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Signed Kuro Release APK
+    name: Build Signed Sailys Release APK
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,10 +72,10 @@ jobs:
           test -n "$VERSION_NAME" || { echo "Could not read app versionName"; exit 1; }
           RELEASE_DIR="app/build/outputs/apk/release"
           DEBUG_DIR="app/build/outputs/apk/debug"
-          RELEASE_APK="${RELEASE_DIR}/kuro-v${VERSION_NAME}-release.apk"
-          ARM64_APK="${RELEASE_DIR}/kuro-v${VERSION_NAME}-arm64-v8a.apk"
-          ARM32_APK="${RELEASE_DIR}/kuro-v${VERSION_NAME}-armeabi-v7a.apk"
-          DEBUG_APK="${DEBUG_DIR}/kuro-v${VERSION_NAME}-debug.apk"
+          RELEASE_APK="${RELEASE_DIR}/sailys-v${VERSION_NAME}-release.apk"
+          ARM64_APK="${RELEASE_DIR}/sailys-v${VERSION_NAME}-arm64-v8a.apk"
+          ARM32_APK="${RELEASE_DIR}/sailys-v${VERSION_NAME}-armeabi-v7a.apk"
+          DEBUG_APK="${DEBUG_DIR}/sailys-v${VERSION_NAME}-debug.apk"
           if [ -f "${RELEASE_DIR}/app-universal-release.apk" ]; then
             cp "${RELEASE_DIR}/app-universal-release.apk" "$RELEASE_APK"
           else
@@ -108,19 +108,10 @@ jobs:
           RELEASE_TAG: v${{ steps.apk.outputs.version }}
           VERSION_NAME: ${{ steps.apk.outputs.version }}
         run: |
-          cat > RELEASE_NOTES.md <<'EOF'
-          ## Kuro v4.0.0 — KuroFlow Motion Engine & Fullscreen UI
+          cat > RELEASE_NOTES.md <<EOF
+          ## Sailys v${VERSION_NAME}
 
-          - **KuroFlow Motion Engine**:
-            - New shared motion module (`KuroFlowEngine`) with elastic press feedback, flow pager transitions and GPU-only `graphicsLayer` animations.
-          - **Fullscreen / Edge-to-Edge UI**:
-            - Edge-to-edge layout with transparent system bars (`enableEdgeToEdge`, `WindowCompat.setDecorFitsSystemWindows`), updated themes for fullscreen rendering.
-          - **Player Experience**:
-            - Reworked fullscreen player (`MainActivity`) and animated mini player; track rows redesigned with press/motion feedback (`MiniPlayer`, `TrackItem`).
-          - **Screens & Theme**:
-            - Home, Library, Search and Vibe screens aligned to the new motion system; simplified theme (`Theme.kt`) and removed legacy `KuroMotion` helpers.
-          - **ViewModel**:
-            - Cleaned up `MusicViewModel` state/queue paths to match the new UI motion flows.
+          - Based on Kuro by ayashiiiyo (GPL-3.0).
           - Published signed release, per-ABI, and debug APKs.
           EOF
           gh release delete "$RELEASE_TAG" --yes --cleanup-tag 2>/dev/null || true
@@ -129,14 +120,14 @@ jobs:
             "${{ steps.apk.outputs.arm64_path }}" \
             "${{ steps.apk.outputs.arm32_path }}" \
             "${{ steps.apk.outputs.debug_path }}" \
-            --title "Kuro $RELEASE_TAG (KuroFlow Motion Engine & Fullscreen UI)" \
+            --title "Sailys $RELEASE_TAG" \
             --notes-file RELEASE_NOTES.md \
             --latest
 
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kuro-${{ steps.apk.outputs.version }}-APKs
+          name: Sailys-${{ steps.apk.outputs.version }}-APKs
           path: |
             ${{ steps.apk.outputs.release_path }}
             ${{ steps.apk.outputs.arm64_path }}
