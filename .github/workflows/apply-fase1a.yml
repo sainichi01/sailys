@@ -17,6 +17,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib
+          import re
 
           def sub(path, old, new, count=1):
               p = pathlib.Path(path)
@@ -25,6 +26,14 @@ jobs:
               if n != count:
                   raise SystemExit("GAGAL " + path + ": diharapkan " + str(count) + " kali, ditemukan " + str(n) + " untuk: " + old)
               p.write_text(s.replace(old, new), encoding="utf-8")
+
+          def sub_re(path, pattern, new):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = len(re.findall(pattern, s))
+              if n != 1:
+                  raise SystemExit("GAGAL " + path + ": pola " + pattern + " ditemukan " + str(n) + " kali")
+              p.write_text(re.sub(pattern, new, s), encoding="utf-8")
 
           def sub_all(path, old, new):
               p = pathlib.Path(path)
@@ -37,8 +46,8 @@ jobs:
 
           G = "app/build.gradle.kts"
           sub(G, 'applicationId = "com.ayashii.kuro"', 'applicationId = "app.sainichi.sailys"')
-          sub(G, 'versionCode = 67', 'versionCode = 1')
-          sub(G, 'versionName = "3.9.7"', 'versionName = "1.0.0"')
+          sub_re(G, r'versionCode = \d+', 'versionCode = 1')
+          sub_re(G, r'versionName = "[^"]+"', 'versionName = "1.0.0"')
 
           for d in ["values", "values-id", "values-in"]:
               sub_all("app/src/main/res/" + d + "/strings.xml", "Kuro", "Sailys")
