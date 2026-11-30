@@ -105,9 +105,9 @@ class UpdateManager private constructor(private val context: Context) {
         try {
             prefs.edit().putLong(KEY_LAST_CHECK_TIME, now).apply()
             val request = Request.Builder()
-                .url("https://api.github.com/repos/ayashiiiyo/kuro/releases/latest")
+                .url("https://api.github.com/repos/sainichi01/sailys/releases/latest")
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "Kuro-Android-App")
+                .header("User-Agent", "Sailys-Android-App")
                 .build()
 
             val response = httpClient.newCall(request).execute()

@@ -8,11 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.ayashii.kuro"
+        applicationId = "app.sainichi.sailys"
         minSdk = 26
         targetSdk = 34
-        versionCode = 70
-        versionName = "4.0.0"
+        versionCode = 1
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
