@@ -1,0 +1,65 @@
+name: Apply Fase 1A
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply changes
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def sub(path, old, new, count=1):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = s.count(old)
+              if n != count:
+                  raise SystemExit("GAGAL " + path + ": diharapkan " + str(count) + " kali, ditemukan " + str(n) + " untuk: " + old)
+              p.write_text(s.replace(old, new), encoding="utf-8")
+
+          def sub_all(path, old, new):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = s.count(old)
+              if n == 0:
+                  raise SystemExit("GAGAL " + path + ": tidak ditemukan " + old)
+              p.write_text(s.replace(old, new), encoding="utf-8")
+              print(path, n, "penggantian")
+
+          G = "app/build.gradle.kts"
+          sub(G, 'applicationId = "com.ayashii.kuro"', 'applicationId = "app.sainichi.sailys"')
+          sub(G, 'versionCode = 67', 'versionCode = 1')
+          sub(G, 'versionName = "3.9.7"', 'versionName = "1.0.0"')
+
+          for d in ["values", "values-id", "values-in"]:
+              sub_all("app/src/main/res/" + d + "/strings.xml", "Kuro", "Sailys")
+
+          K = "app/src/main/java/com/ayashii/kuro/"
+          sub(K + "data/update/UpdateManager.kt", "https://api.github.com/repos/ayashiiiyo/kuro/releases/latest", "https://api.github.com/repos/sainichi01/sailys/releases/latest")
+          sub(K + "data/update/UpdateManager.kt", '"Kuro-Android-App"', '"Sailys-Android-App"')
+          sub(K + "ui/components/UpdateDialog.kt", 'text = "Kuro v${updateInfo.versionName}",', 'text = "Sailys v${updateInfo.versionName}",')
+          sub(K + "ui/components/SettingsDialog.kt", 'text = "Kuro v${BuildConfig.VERSION_NAME} • Media3 & Jetpack Compose",', 'text = "Sailys v${BuildConfig.VERSION_NAME} • Media3 & Jetpack Compose",')
+          sub(K + "ui/components/CommentsBottomSheet.kt", "Sign in to your Google account in Kuro to post comments.", "Sign in to your Google account in Sailys to post comments.")
+          print("selesai")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan"
+            exit 0
+          fi
+          git commit -m "Fase 1A: identitas Sailys"
+          git push
