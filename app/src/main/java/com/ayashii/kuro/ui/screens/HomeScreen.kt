@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -138,7 +141,7 @@ private fun rememberHorizontalShelfNestedScroll(): NestedScrollConnection {
 }
 
 private fun formatMixBadgeLabel(artist: String): String {
-    val clean = artist.trim().ifBlank { "Kuro" }
+    val clean = artist.trim().ifBlank { "Sailys" }
     val primary = clean.split(",", "&", " feat.", " ft.", " x ", " X ", "•")
         .firstOrNull()?.trim().orEmpty().ifBlank { clean }
     return if (primary.length <= 16) {
@@ -1320,20 +1323,13 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_notification),
-                contentDescription = "Kuro",
-                tint = colors.textPrimary,
-                modifier = Modifier.size(26.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Kuro",
-                style = Typography.headlineMedium.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = colors.textPrimary
+            androidx.compose.foundation.Image(
+                painter = painterResource(id = R.drawable.sailys_wordmark),
+                contentDescription = "Sailys",
+                colorFilter = ColorFilter.tint(colors.textPrimary),
+                modifier = Modifier
+                    .height(30.dp)
+                    .aspectRatio(2.439f)
             )
         }
 
@@ -1404,6 +1400,13 @@ fun AccountTopButton(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
+            )
+        } else if (account == null) {
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = "Account Profile",
+                tint = colors.background,
+                modifier = Modifier.size(20.dp)
             )
         } else {
             Text(
@@ -1481,22 +1484,6 @@ fun YtmMusicCard(
                             )
                         )
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(PureBlack.copy(alpha = 0.65f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_notification),
-                        contentDescription = null,
-                        tint = PureWhite,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

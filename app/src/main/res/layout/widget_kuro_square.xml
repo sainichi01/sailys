@@ -57,20 +57,12 @@
                     android:paddingEnd="8dp"
                     android:paddingBottom="2dp">
 
-                    <ImageView
-                        android:layout_width="11dp"
-                        android:layout_height="11dp"
-                        android:importantForAccessibility="no"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_notification"
-                        android:tint="#F4F4F5" />
-
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:letterSpacing="0.08"
-                        android:text="KURO STUDIO"
+                        android:text="SAILYS"
                         android:textColor="#E4E4E7"
                         android:textSize="9sp"
                         android:textStyle="bold" />

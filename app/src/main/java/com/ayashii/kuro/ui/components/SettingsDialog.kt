@@ -482,6 +482,13 @@ fun SettingsDialog(
                             fontSize = 10.sp,
                             color = colors.textMuted
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "by sainichi • based on Kuro by ayashiiiyo (GPL-3.0)",
+                            style = Typography.labelSmall,
+                            fontSize = 10.sp,
+                            color = colors.textMuted
+                        )
                     }
                 }
             }
