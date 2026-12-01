@@ -86,6 +86,7 @@ android {
             excludes += "META-INF/*.version"
             excludes += "META-INF/proguard/*"
             excludes += "META-INF/maven/**"
+            excludes += "META-INF/*.md"
             excludes += "DebugProbesKt.bin"
             excludes += "kotlin-tooling-metadata.json"
             excludes += "/*.properties"
