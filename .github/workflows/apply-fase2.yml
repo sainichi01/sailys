@@ -1,0 +1,195 @@
+name: Apply Fase 2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply changes
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          def sub(path, old, new, count=1):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = s.count(old)
+              if n != count:
+                  raise SystemExit("GAGAL " + path + ": diharapkan " + str(count) + " kali, ditemukan " + str(n) + " untuk: " + old[:80])
+              p.write_text(s.replace(old, new), encoding="utf-8")
+
+          def sub_re(path, pattern, new):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = len(re.findall(pattern, s))
+              if n != 1:
+                  raise SystemExit("GAGAL " + path + ": pola " + pattern + " ditemukan " + str(n) + " kali")
+              p.write_text(re.sub(pattern, new, s), encoding="utf-8")
+
+          sub_re("app/build.gradle.kts", r'versionCode = \d+', 'versionCode = 3')
+          sub_re("app/build.gradle.kts", r'versionName = "[^"]+"', 'versionName = "1.0.2"')
+
+          L = "app/src/main/java/com/ayashii/kuro/data/lyrics/LyricsRepository.kt"
+
+          sub(L, '"lyrics_cache_v8"', '"lyrics_cache_v9"')
+          sub(L, 'for (v in 4..7) {', 'for (v in 4..8) {')
+
+          sub(L, """        if (liriqoResult is LyricsFetchResult.Success) {
+                      val sanitizedLines = LrcParser.sanitizeLines(liriqoResult.data.lines)
+                      if (isValidLyricsLines(sanitizedLines)) {
+                          lyrics = liriqoResult.data.copy(lines = sanitizedLines)
+                      }
+                  }
+          """, """        if (liriqoResult is LyricsFetchResult.Success) {
+                      val sanitizedLines = LrcParser.sanitizeLines(liriqoResult.data.lines)
+                      if (isValidLyricsLines(sanitizedLines)) {
+                          lyrics = liriqoResult.data.copy(lines = sanitizedLines)
+                      }
+                  }
+
+                  var fallbackResult: LyricsFetchResult? = null
+                  if (lyrics == null || !lyrics.isSynced) {
+                      val fb = fetchFromLrcLib(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+                      fallbackResult = fb
+                      if (fb is LyricsFetchResult.Success && (lyrics == null || fb.data.isSynced)) {
+                          val fbLines = LrcParser.sanitizeLines(fb.data.lines)
+                          if (isValidLyricsLines(fbLines)) {
+                              lyrics = fb.data.copy(lines = fbLines)
+                          }
+                      }
+                  }
+          """)
+
+          sub(L, "            val hadNetworkError = liriqoResult is LyricsFetchResult.Error\n",
+                 "            val hadNetworkError = liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error\n")
+
+          sub(L, "    private fun cleanSearchTerm(term: String): String {", """    private fun lrcEnc(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+              private suspend fun fetchFromLrcLib(
+                  trackId: String,
+                  title: String,
+                  artist: String,
+                  cleanTitle: String,
+                  cleanArtist: String,
+                  durationSeconds: Long
+              ): LyricsFetchResult = withContext(Dispatchers.IO) {
+                  val urls = LinkedHashSet<String>()
+                  if (cleanTitle.isNotBlank()) {
+                      urls.add("https://lrclib.net/api/search?track_name=" + lrcEnc(cleanTitle) + "&artist_name=" + lrcEnc(cleanArtist))
+                      urls.add("https://lrclib.net/api/search?q=" + lrcEnc((cleanTitle + " " + cleanArtist).trim()))
+                  }
+                  if (title.isNotBlank() && (title != cleanTitle || artist != cleanArtist)) {
+                      urls.add("https://lrclib.net/api/search?track_name=" + lrcEnc(title) + "&artist_name=" + lrcEnc(artist))
+                  }
+
+                  var sawError = false
+                  for (url in urls) {
+                      val res = queryLrcLib(url, trackId, title, artist, durationSeconds)
+                      if (res is LyricsFetchResult.Success) return@withContext res
+                      if (res is LyricsFetchResult.Error) sawError = true
+                  }
+
+                  if (sawError) {
+                      LyricsFetchResult.Error
+                  } else {
+                      LyricsFetchResult.Empty
+                  }
+              }
+
+              private fun lrcLibEntryToLyrics(obj: JSONObject, trackId: String, title: String, artist: String): LyricsData? {
+                  if (obj.optBoolean("instrumental", false)) return null
+                  val synced = if (obj.isNull("syncedLyrics")) "" else obj.optString("syncedLyrics", "")
+                  if (synced.isNotBlank()) {
+                      val lines = LrcParser.parse(synced)
+                      if (lines.isNotEmpty()) {
+                          return LyricsData(trackId = trackId, title = title, artist = artist, lines = lines, isSynced = true)
+                      }
+                  }
+                  val plain = if (obj.isNull("plainLyrics")) "" else obj.optString("plainLyrics", "")
+                  if (plain.isNotBlank()) {
+                      val lines = LrcParser.parsePlain(plain)
+                      if (lines.isNotEmpty()) {
+                          return LyricsData(trackId = trackId, title = title, artist = artist, lines = lines, isSynced = false)
+                      }
+                  }
+                  return null
+              }
+
+              private fun queryLrcLib(
+                  url: String,
+                  trackId: String,
+                  title: String,
+                  artist: String,
+                  durationSeconds: Long
+              ): LyricsFetchResult {
+                  return try {
+                      val request = Request.Builder()
+                          .url(url)
+                          .header("User-Agent", "Sailys/1.0 (https://github.com/sainichi01/sailys)")
+                          .header("Accept", "application/json")
+                          .get()
+                          .build()
+
+                      val (code, body) = httpClient.newCall(request).execute().use { resp ->
+                          resp.code to resp.body?.string()
+                      }
+
+                      if (code == 200 && !body.isNullOrBlank()) {
+                          val text = body.trim()
+                          val scored = ArrayList<Pair<Double, LyricsData>>()
+                          if (text.startsWith("[")) {
+                              val arr = JSONArray(text)
+                              for (i in 0 until arr.length()) {
+                                  val obj = arr.optJSONObject(i) ?: continue
+                                  val data = lrcLibEntryToLyrics(obj, trackId, title, artist) ?: continue
+                                  val dur = obj.optDouble("duration", 0.0)
+                                  val hasDur = durationSeconds > 0 && dur > 0.0
+                                  val diff = if (hasDur) Math.abs(dur - durationSeconds) else 0.0
+                                  if (hasDur && diff > 6.0) continue
+                                  val rank = (if (data.isSynced) 0.0 else 1000.0) + diff
+                                  scored.add(rank to data)
+                              }
+                          } else if (text.startsWith("{")) {
+                              val data = lrcLibEntryToLyrics(JSONObject(text), trackId, title, artist)
+                              if (data != null) scored.add(0.0 to data)
+                          }
+                          val best = scored.minByOrNull { it.first }?.second
+                          if (best != null && isValidLyricsLines(best.lines)) {
+                              LyricsFetchResult.Success(best)
+                          } else {
+                              LyricsFetchResult.Empty
+                          }
+                      } else if (code == 404 || code == 400) {
+                          LyricsFetchResult.Empty
+                      } else {
+                          LyricsFetchResult.Error
+                      }
+                  } catch (_: Exception) {
+                      LyricsFetchResult.Error
+                  }
+              }
+
+              private fun cleanSearchTerm(term: String): String {""")
+          print("selesai")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan"
+            exit 0
+          fi
+          git commit -m "Fase 2: sumber lirik cadangan LRCLIB"
+          git push
