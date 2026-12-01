@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.ayashii.kuro.R
 import com.ayashii.kuro.data.lyrics.LrcParser
 import com.ayashii.kuro.data.lyrics.LyricsData
+import com.ayashii.kuro.data.lyrics.Romanizer
 import com.ayashii.kuro.data.model.Track
 import com.ayashii.kuro.data.settings.SettingsManager
 import com.ayashii.kuro.ui.theme.KuroAppTheme
@@ -124,6 +125,7 @@ fun FullScreenLyricsSheet(
     val settingsManager = remember { SettingsManager.getInstance() }
     val currentLyricsLanguage by settingsManager.lyricsLanguage.collectAsState()
     var showTranslation by remember { mutableStateOf(true) }
+    var showRomaji by remember { mutableStateOf(true) }
     var showLangPickerDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isUserDragging by listState.interactionSource.collectIsDraggedAsState()
@@ -473,6 +475,18 @@ fun FullScreenLyricsSheet(
                                     lineHeight = 31.sp
                                 )
 
+                                val romaji = remember(line.text) { Romanizer.convert(line.text) }
+                                if (showRomaji && !romaji.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = romaji ?: "",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isActive) colors.textSecondary else colors.textSecondary.copy(alpha = 0.55f),
+                                        lineHeight = 20.sp
+                                    )
+                                }
+
                                 if (showTranslation && !line.translation.isNullOrBlank()) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -481,6 +495,30 @@ fun FullScreenLyricsSheet(
                                         fontWeight = FontWeight.Medium,
                                         color = if (isActive) colors.textSecondary else colors.textSecondary.copy(alpha = 0.45f),
                                         lineHeight = 19.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            val hasRomaji = remember(sanitizedLyrics) {
+                                sanitizedLyrics.lines.any { Romanizer.convert(it.text) != null }
+                            }
+                            if (hasRomaji) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (showRomaji) colors.textPrimary else colors.card)
+                                        .border(1.dp, if (showRomaji) colors.textPrimary else colors.border, RoundedCornerShape(20.dp))
+                                        .clickable { showRomaji = !showRomaji }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Romaji",
+                                        style = Typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                        color = if (showRomaji) colors.background else colors.textPrimary
                                     )
                                 }
                             }
