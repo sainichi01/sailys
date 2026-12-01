@@ -24,14 +24,14 @@ class LyricsRepository(private val context: Context) {
     private val negativeCache = LruCache<String, Long>(200)
     private val NEGATIVE_CACHE_TTL = 7 * 24 * 60 * 60 * 1000L
     private val appContext = context.applicationContext
-    private val diskCacheDir = File(appContext.cacheDir, "lyrics_cache_v9").apply {
+    private val diskCacheDir = File(appContext.cacheDir, "lyrics_cache_v10").apply {
         mkdirs()
     }
 
     init {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             try {
-                for (v in 4..8) {
+                for (v in 4..9) {
                     val oldCache = File(appContext.cacheDir, "lyrics_cache_v$v")
                     if (oldCache.exists()) oldCache.deleteRecursively()
                 }
@@ -159,6 +159,15 @@ class LyricsRepository(private val context: Context) {
             }
         }
 
+        var simpResult: LyricsFetchResult? = null
+        if (lyrics == null || !lyrics.isSynced) {
+            val sm = fetchFromSimpMusic(trackId, title, artist, durationSeconds)
+            simpResult = sm
+            if (sm is LyricsFetchResult.Success) {
+                lyrics = sm.data
+            }
+        }
+
         if (lyrics != null) {
             try {
                 pruneDiskCacheIfNeeded()
@@ -187,7 +196,7 @@ class LyricsRepository(private val context: Context) {
             }
         } else {
             val liriqoVerifiedEmpty = liriqoResult is LyricsFetchResult.Empty || liriqoResult is LyricsFetchResult.Success
-            val hadNetworkError = liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error
+            val hadNetworkError = liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error || simpResult is LyricsFetchResult.Error
 
             if (!hadNetworkError && liriqoVerifiedEmpty) {
                 synchronized(negativeCache) { negativeCache.put(trackId, System.currentTimeMillis()) }
@@ -312,6 +321,54 @@ class LyricsRepository(private val context: Context) {
             } else {
                 LyricsFetchResult.Error
             }
+        } catch (_: Exception) {
+            LyricsFetchResult.Error
+        }
+    }
+
+    private suspend fun fetchFromSimpMusic(
+        trackId: String,
+        title: String,
+        artist: String,
+        durationSeconds: Long
+    ): LyricsFetchResult = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("https://api-lyrics.simpmusic.org/v1/" + lrcEnc(trackId))
+                .header("User-Agent", "Sailys/1.0 (https://github.com/sainichi01/sailys)")
+                .header("Accept", "application/json")
+                .get()
+                .build()
+            val (code, body) = httpClient.newCall(request).execute().use { resp ->
+                resp.code to resp.body?.string()
+            }
+            if (code == 404) return@withContext LyricsFetchResult.Empty
+            if (code != 200 || body.isNullOrBlank()) return@withContext LyricsFetchResult.Error
+            val root = JSONObject(body.trim())
+            val arr = root.optJSONArray("data") ?: return@withContext LyricsFetchResult.Empty
+            var best: LyricsData? = null
+            var bestRank = Double.MAX_VALUE
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val dur = obj.optDouble("durationSeconds", 0.0)
+                val hasDur = durationSeconds > 0 && dur > 0.0
+                val diff = if (hasDur) Math.abs(dur - durationSeconds) else 0.0
+                if (hasDur && diff > 10.0) continue
+                val synced = listOf("syncedLyrics", "richSyncLyrics")
+                    .map { k -> if (obj.isNull(k)) "" else obj.optString(k, "") }
+                    .firstOrNull { it.isNotBlank() } ?: ""
+                if (synced.isBlank()) continue
+                val cleaned = synced.lines()
+                    .filterNot { it.contains("Synced by Noob.exe", ignoreCase = true) }
+                    .joinToString("\n")
+                val lines = LrcParser.sanitizeLines(LrcParser.parse(cleaned))
+                if (lines.isEmpty() || !isValidLyricsLines(lines)) continue
+                if (diff < bestRank) {
+                    bestRank = diff
+                    best = LyricsData(trackId = trackId, title = title, artist = artist, lines = lines, isSynced = true)
+                }
+            }
+            if (best != null) LyricsFetchResult.Success(best) else LyricsFetchResult.Empty
         } catch (_: Exception) {
             LyricsFetchResult.Error
         }
