@@ -1,11 +1,17 @@
 package com.ayashii.kuro.data.lyrics
 
 import android.icu.text.Transliterator
+import com.atilika.kuromoji.ipadic.Tokenizer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Romaji / transliterasi lirik dengan ejaan yang enak dibaca orang Indonesia
- * (sh -> sy, ch -> c, dst). Memakai ICU bawaan Android, tanpa unduhan.
- * Jepang yang memakai kanji belum didukung (butuh kamus, tahap berikutnya).
+ * (sh -> sy, ch -> c, dst). Memakai ICU bawaan Android.
+ * Jepang berkanji dibaca lewat kuromoji (kamus IPADIC tertanam), dimuat di latar
+ * belakang saat layar lirik dibuka.
  */
 object Romanizer {
 
@@ -16,6 +22,12 @@ object Romanizer {
     private var anyLatin: Transliterator? = null
     private var toAscii: Transliterator? = null
 
+    private val tokenizerLock = Any()
+    @Volatile private var tokenizer: Tokenizer? = null
+    @Volatile private var tokenizerFailed = false
+    private val _japaneseReady = MutableStateFlow(false)
+    val japaneseReady: StateFlow<Boolean> = _japaneseReady
+
     private fun ensureReady() {
         if (ready) return
         ready = true
@@ -23,7 +35,40 @@ object Romanizer {
         try { toAscii = Transliterator.getInstance("Latin-ASCII") } catch (_: Throwable) {}
     }
 
-    fun convert(text: String): String? {
+    /** Memuat kamus kuromoji di thread latar. Aman dipanggil berulang. */
+    suspend fun warmUpJapanese() {
+        if (tokenizer != null || tokenizerFailed) return
+        withContext(Dispatchers.Default) { loadTokenizer() }
+    }
+
+    private fun loadTokenizer() {
+        synchronized(tokenizerLock) {
+            if (tokenizer != null || tokenizerFailed) return
+            try {
+                tokenizer = Tokenizer()
+                _japaneseReady.value = true
+            } catch (_: Throwable) {
+                tokenizerFailed = true
+            }
+        }
+    }
+
+    fun hasKana(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            val script = Character.UnicodeScript.of(cp)
+            if (script == Character.UnicodeScript.HIRAGANA || script == Character.UnicodeScript.KATAKANA) return true
+        }
+        return false
+    }
+
+    /**
+     * @param songJapanese true jika lagu ini jelas berbahasa Jepang (ada kana di liriknya),
+     * supaya baris yang hanya berisi kanji tetap dibaca sebagai Jepang, bukan Mandarin.
+     */
+    fun convert(text: String, songJapanese: Boolean = false): String? {
         if (text.isBlank()) return null
         var hasKana = false
         var hasHan = false
@@ -45,16 +90,27 @@ object Romanizer {
             if (script == Character.UnicodeScript.HANGUL) hasHangul = true
         }
         if (!hasForeign) return null
-        if (hasHan && hasKana) return null
 
+        val japanese = hasKana || (hasHan && songJapanese)
         val mode = when {
-            hasKana -> Mode.JAPANESE
+            japanese -> Mode.JAPANESE
             hasHan -> Mode.CHINESE
             hasHangul -> Mode.KOREAN
             else -> Mode.OTHER
         }
 
-        val raw = transliterate(text, ascii = false) ?: return null
+        var source = text
+        if (mode == Mode.JAPANESE) {
+            val tk = tokenizer
+            if (tk != null) {
+                source = kanaReading(tk, text) ?: text
+            } else if (hasHan) {
+                // kanji butuh kamus; tunggu sampai selesai dimuat
+                return null
+            }
+        }
+
+        val raw = transliterate(source, ascii = false) ?: return null
         var s = raw.lowercase()
             .replace("š", "sy").replace("ŝ", "sy")
             .replace("č", "c").replace("ć", "c")
@@ -71,6 +127,36 @@ object Romanizer {
         s = s.replace(Regex("\\s+"), " ").trim()
         if (s.isBlank() || s.equals(text.trim(), ignoreCase = true)) return null
         return s
+    }
+
+    /** Ubah teks Jepang (kanji/kana) jadi bacaan katakana per kata; partikel は/へ/を jadi wa/e/o. */
+    private fun kanaReading(tk: Tokenizer, text: String): String? {
+        return try {
+            val sb = StringBuilder()
+            for (t in tk.tokenize(text)) {
+                val surface = t.surface
+                if (surface.isBlank()) {
+                    if (sb.isNotEmpty() && sb.last() != ' ') sb.append(' ')
+                    continue
+                }
+                val pos1 = t.partOfSpeechLevel1
+                val pos2 = t.partOfSpeechLevel2
+                val reading = t.reading
+                val piece = when {
+                    pos1 == "助詞" && surface == "は" -> "wa"
+                    pos1 == "助詞" && surface == "へ" -> "e"
+                    pos1 == "助詞" && surface == "を" -> "o"
+                    t.isKnown && !reading.isNullOrBlank() && reading != "*" -> reading
+                    else -> surface
+                }
+                val attach = pos1 == "助動詞" || pos2 == "接続助詞" || pos2 == "接尾" || pos2 == "非自立"
+                if (sb.isNotEmpty() && !attach && sb.last() != ' ') sb.append(' ')
+                sb.append(piece)
+            }
+            sb.toString()
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun transliterate(input: String, ascii: Boolean): String? {

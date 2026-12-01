@@ -126,6 +126,13 @@ fun FullScreenLyricsSheet(
     val currentLyricsLanguage by settingsManager.lyricsLanguage.collectAsState()
     var showTranslation by remember { mutableStateOf(true) }
     var showRomaji by remember { mutableStateOf(true) }
+    val jaReady by Romanizer.japaneseReady.collectAsState()
+    val songJapanese = remember(sanitizedLyrics) {
+        sanitizedLyrics?.lines?.any { Romanizer.hasKana(it.text) } == true
+    }
+    LaunchedEffect(songJapanese) {
+        if (songJapanese) Romanizer.warmUpJapanese()
+    }
     var showLangPickerDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isUserDragging by listState.interactionSource.collectIsDraggedAsState()
@@ -475,7 +482,7 @@ fun FullScreenLyricsSheet(
                                     lineHeight = 31.sp
                                 )
 
-                                val romaji = remember(line.text) { Romanizer.convert(line.text) }
+                                val romaji = remember(line.text, jaReady, songJapanese) { Romanizer.convert(line.text, songJapanese) }
                                 if (showRomaji && !romaji.isNullOrBlank()) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -502,8 +509,8 @@ fun FullScreenLyricsSheet(
 
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            val hasRomaji = remember(sanitizedLyrics) {
-                                sanitizedLyrics.lines.any { Romanizer.convert(it.text) != null }
+                            val hasRomaji = remember(sanitizedLyrics, jaReady, songJapanese) {
+                                sanitizedLyrics.lines.any { Romanizer.convert(it.text, songJapanese) != null }
                             }
                             if (hasRomaji) {
                                 Row(

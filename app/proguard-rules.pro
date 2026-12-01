@@ -75,3 +75,7 @@
     native <methods>;
 }
 -keep class com.ayashii.kuro.data.native.** { *; }
+
+# Kuromoji: kamus dimuat relatif terhadap paket kelas, jangan diganti nama/dipindah
+-keep class com.atilika.kuromoji.** { *; }
+-dontwarn com.atilika.kuromoji.**
