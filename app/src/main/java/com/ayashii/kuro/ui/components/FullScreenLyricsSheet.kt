@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -186,8 +187,17 @@ fun FullScreenLyricsSheet(
 
     LaunchedEffect(activeIndex) {
         if (activeIndex >= 0 && !userScrolledRecently && !listState.isScrollInProgress) {
-            val targetScroll = (activeIndex - 2).coerceAtLeast(0)
-            listState.animateScrollToItem(targetScroll)
+            var item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+            if (item == null) {
+                listState.animateScrollToItem(activeIndex)
+                item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+            }
+            if (item != null) {
+                val info = listState.layoutInfo
+                val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+                val itemCenter = item.offset + item.size / 2f
+                listState.animateScrollBy(itemCenter - viewportCenter)
+            }
         }
     }
 
