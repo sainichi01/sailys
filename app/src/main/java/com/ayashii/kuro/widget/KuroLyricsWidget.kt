@@ -75,23 +75,33 @@ internal fun lyricsWidgetLines(context: Context, id: Int): Int {
     return if (n == 1 || n == 5) n else 3
 }
 
-internal fun saveLyricsWidgetSettings(context: Context, id: Int, mode: Int, lines: Int) {
+internal fun lyricsWidgetShowRomaji(context: Context, id: Int): Boolean =
+    context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getBoolean("rom_$id", false)
+
+internal fun lyricsWidgetShowTranslation(context: Context, id: Int): Boolean =
+    context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getBoolean("tr_$id", false)
+
+internal fun saveLyricsWidgetSettings(context: Context, id: Int, mode: Int, lines: Int, romaji: Boolean, translation: Boolean) {
     context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).edit()
         .putInt("bg_$id", mode)
         .putInt("lines_$id", lines)
+        .putBoolean("rom_$id", romaji)
+        .putBoolean("tr_$id", translation)
         .apply()
 }
 
 /**
  * Dipanggil saat baris lirik aktif berganti.
  * rows = 5 baris: [dua sebelum, sebelum, SEKARANG, sesudah, dua sesudah]
+ * romaji / translation = tambahan untuk baris aktif (boleh kosong)
  */
-fun pushLyricsWidget(context: Context, trackId: String?, thumbUrl: String?, rows: List<String>) {
+fun pushLyricsWidget(context: Context, trackId: String?, thumbUrl: String?, rows: List<String>, romaji: String, translation: String) {
     val app = context.applicationContext
     val p = app.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE)
     val trackChanged = p.getString("track", null) != trackId
     val edit = p.edit().putString("track", trackId)
     for (k in 0..4) edit.putString("row$k", rows.getOrNull(k).orEmpty())
+    edit.putString("x_rom", romaji).putString("x_tr", translation)
     if (trackChanged) edit.remove("accent")
     edit.apply()
     if (trackChanged) loadLyricsAccent(app, trackId, thumbUrl)
@@ -128,8 +138,6 @@ internal fun renderAllLyricsWidgets(context: Context) {
 }
 
 private val LW_ROWS = intArrayOf(R.id.lw_r1, R.id.lw_r2, R.id.lw_r3, R.id.lw_r4, R.id.lw_r5)
-private val LW_ROWS_A = intArrayOf(R.id.lw_r1_a, R.id.lw_r2_a, R.id.lw_r3_a, R.id.lw_r4_a, R.id.lw_r5_a)
-private val LW_ROWS_B = intArrayOf(R.id.lw_r1_b, R.id.lw_r2_b, R.id.lw_r3_b, R.id.lw_r4_b, R.id.lw_r5_b)
 
 internal fun renderLyricsWidget(context: Context, manager: AppWidgetManager, id: Int) {
     val p = context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE)
@@ -151,9 +159,13 @@ internal fun renderLyricsWidget(context: Context, manager: AppWidgetManager, id:
     val faintColor = 0x59000000.toInt() or base
 
     val rows = MutableList(5) { p.getString("row$it", "") ?: "" }
+    var romaji = p.getString("x_rom", "") ?: ""
+    var translation = p.getString("x_tr", "") ?: ""
     if (rows.all { it.isBlank() }) {
         rows[2] = "Lirik akan tampil di sini"
         rows[3] = "saat lagu diputar"
+        romaji = ""
+        translation = ""
     }
     val shown = when (count) {
         1 -> setOf(2)
@@ -162,23 +174,13 @@ internal fun renderLyricsWidget(context: Context, manager: AppWidgetManager, id:
     }
 
     val views = RemoteViews(context.packageName, R.layout.widget_kuro_lyrics)
-    val edit = p.edit()
     for (k in 0..4) {
         if (k !in shown) {
             views.setViewVisibility(LW_ROWS[k], View.GONE)
             continue
         }
         views.setViewVisibility(LW_ROWS[k], View.VISIBLE)
-        val text = rows[k].ifBlank { " " }
-        val tKey = "t_${id}_$k"
-        val pKey = "p_${id}_$k"
-        val last = p.getString(tKey, null)
-        var parity = p.getInt(pKey, 0)
-        // teks berubah -> tulis ke anak yang tersembunyi lalu tukar (memicu animasi geser + pudar)
-        if (last != null && last != text) parity = 1 - parity
-        val target = if (parity == 0) LW_ROWS_A[k] else LW_ROWS_B[k]
-        views.setTextViewText(target, text)
-
+        views.setTextViewText(LW_ROWS[k], rows[k].ifBlank { " " })
         val color = when (k) {
             2 -> mainColor
             1, 3 -> dimColor
@@ -189,14 +191,26 @@ internal fun renderLyricsWidget(context: Context, manager: AppWidgetManager, id:
             3 -> if (k == 2) 19f else 13f
             else -> when (k) { 2 -> 17f; 1, 3 -> 13f; else -> 11f }
         }
-        for (v in intArrayOf(LW_ROWS_A[k], LW_ROWS_B[k])) {
-            views.setTextColor(v, color)
-            views.setTextViewTextSize(v, TypedValue.COMPLEX_UNIT_SP, size)
-        }
-        views.setInt(LW_ROWS[k], "setDisplayedChild", parity)
-        edit.putString(tKey, text).putInt(pKey, parity)
+        views.setTextColor(LW_ROWS[k], color)
+        views.setTextViewTextSize(LW_ROWS[k], TypedValue.COMPLEX_UNIT_SP, size)
     }
-    edit.apply()
+
+    // tambahan di bawah baris aktif: romaji dan terjemahan (opsional per widget)
+    val extraSize = when (count) { 1 -> 14f; 3 -> 12f; else -> 11f }
+    val showRom = p.getBoolean("rom_$id", false) && romaji.isNotBlank()
+    val showTr = p.getBoolean("tr_$id", false) && translation.isNotBlank()
+    views.setViewVisibility(R.id.lw_rom, if (showRom) View.VISIBLE else View.GONE)
+    views.setViewVisibility(R.id.lw_tr, if (showTr) View.VISIBLE else View.GONE)
+    if (showRom) {
+        views.setTextViewText(R.id.lw_rom, romaji)
+        views.setTextColor(R.id.lw_rom, dimColor)
+        views.setTextViewTextSize(R.id.lw_rom, TypedValue.COMPLEX_UNIT_SP, extraSize)
+    }
+    if (showTr) {
+        views.setTextViewText(R.id.lw_tr, translation)
+        views.setTextColor(R.id.lw_tr, dimColor)
+        views.setTextViewTextSize(R.id.lw_tr, TypedValue.COMPLEX_UNIT_SP, extraSize)
+    }
 
     views.setInt(R.id.lw_bg, "setColorFilter", bgColor)
     views.setInt(R.id.lw_bg, "setImageAlpha", bgAlpha)
@@ -224,8 +238,7 @@ class KuroLyricsWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val edit = context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).edit()
         appWidgetIds.forEach { id ->
-            edit.remove("bg_$id").remove("lines_$id")
-            for (k in 0..4) edit.remove("t_${id}_$k").remove("p_${id}_$k")
+            edit.remove("bg_$id").remove("lines_$id").remove("rom_$id").remove("tr_$id")
         }
         edit.apply()
     }
@@ -244,6 +257,8 @@ class KuroLyricsWidgetConfigActivity : ComponentActivity() {
         }
         val startMode = lyricsWidgetBgMode(this, widgetId)
         val startLines = lyricsWidgetLines(this, widgetId)
+        val startRomaji = lyricsWidgetShowRomaji(this, widgetId)
+        val startTranslation = lyricsWidgetShowTranslation(this, widgetId)
         val accent = getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getInt("accent", LW_DEFAULT_ACCENT)
         val themeMode = try {
             SettingsManager.getInstance().themeMode.value
@@ -254,14 +269,20 @@ class KuroLyricsWidgetConfigActivity : ComponentActivity() {
             KuroTheme(themeMode = themeMode) {
                 var mode by remember { mutableStateOf(startMode) }
                 var lines by remember { mutableStateOf(startLines) }
+                var romaji by remember { mutableStateOf(startRomaji) }
+                var translation by remember { mutableStateOf(startTranslation) }
                 LyricsWidgetConfigScreen(
                     mode = mode,
                     lines = lines,
+                    romaji = romaji,
+                    translation = translation,
                     accent = accent,
                     onMode = { mode = it },
                     onLines = { lines = it },
+                    onRomaji = { romaji = it },
+                    onTranslation = { translation = it },
                     onSave = {
-                        saveLyricsWidgetSettings(this@KuroLyricsWidgetConfigActivity, widgetId, mode, lines)
+                        saveLyricsWidgetSettings(this@KuroLyricsWidgetConfigActivity, widgetId, mode, lines, romaji, translation)
                         renderLyricsWidget(
                             this@KuroLyricsWidgetConfigActivity,
                             AppWidgetManager.getInstance(this@KuroLyricsWidgetConfigActivity),
@@ -281,9 +302,13 @@ class KuroLyricsWidgetConfigActivity : ComponentActivity() {
 private fun LyricsWidgetConfigScreen(
     mode: Int,
     lines: Int,
+    romaji: Boolean,
+    translation: Boolean,
     accent: Int,
     onMode: (Int) -> Unit,
     onLines: (Int) -> Unit,
+    onRomaji: (Boolean) -> Unit,
+    onTranslation: (Boolean) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -313,7 +338,7 @@ private fun LyricsWidgetConfigScreen(
                 color = colors.textPrimary
             )
 
-            WidgetPreview(mode = mode, lines = lines, accent = accent)
+            WidgetPreview(mode = mode, lines = lines, romaji = romaji, translation = translation, accent = accent)
 
             Text("Latar", style = Typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.textSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -328,6 +353,17 @@ private fun LyricsWidgetConfigScreen(
                     OptionChip("$n baris", lines == n, { onLines(n) }, Modifier.weight(1f))
                 }
             }
+
+            Text("Tambahan di baris aktif", style = Typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OptionChip("Romaji", romaji, { onRomaji(!romaji) }, Modifier.weight(1f))
+                OptionChip("Terjemahan", translation, { onTranslation(!translation) }, Modifier.weight(1f))
+            }
+            Text(
+                "Terjemahan memakai bahasa dari pengaturan aplikasi dan baru muncul jika terjemahan aktif di layar lirik.",
+                style = Typography.bodySmall,
+                color = colors.textMuted
+            )
 
             Spacer(modifier = Modifier.height(2.dp))
             Box(
@@ -373,7 +409,7 @@ private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit, mo
 }
 
 @Composable
-private fun WidgetPreview(mode: Int, lines: Int, accent: Int) {
+private fun WidgetPreview(mode: Int, lines: Int, romaji: Boolean, translation: Boolean, accent: Int) {
     val sample = listOf("Dua baris lalu", "Baris sebelumnya", "Baris yang sedang dinyanyikan", "Baris berikutnya", "Dua baris lagi")
     val shown = when (lines) {
         1 -> listOf(2)
@@ -390,7 +426,7 @@ private fun WidgetPreview(mode: Int, lines: Int, accent: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(130.dp)
+            .height(150.dp)
             .clip(RoundedCornerShape(20.dp))
             .then(bgModifier),
         contentAlignment = Alignment.Center
@@ -413,6 +449,29 @@ private fun WidgetPreview(mode: Int, lines: Int, accent: Int) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(vertical = 2.dp, horizontal = 12.dp)
                 )
+                if (k == 2) {
+                    val extra = when (lines) { 1 -> 13f; 3 -> 11f; else -> 10f }
+                    if (romaji) {
+                        Text(
+                            text = "Romaji baris ini",
+                            color = textBase.copy(alpha = 0.6f),
+                            fontSize = extra.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.padding(vertical = 1.dp)
+                        )
+                    }
+                    if (translation) {
+                        Text(
+                            text = "Terjemahan baris ini",
+                            color = textBase.copy(alpha = 0.6f),
+                            fontSize = extra.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.padding(vertical = 1.dp)
+                        )
+                    }
+                }
             }
         }
     }

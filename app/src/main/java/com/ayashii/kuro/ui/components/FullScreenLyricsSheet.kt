@@ -3,6 +3,7 @@ package com.ayashii.kuro.ui.components
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -198,7 +199,7 @@ fun FullScreenLyricsSheet(
                 val info = listState.layoutInfo
                 val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
                 val itemCenter = item.offset + item.size / 2f
-                listState.animateScrollBy(itemCenter - viewportCenter, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+                listState.animateScrollBy(itemCenter - viewportCenter, tween(durationMillis = 500, easing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)))
             }
         }
     }
@@ -499,7 +500,7 @@ fun FullScreenLyricsSheet(
                                         text = line.text,
                                         startMs = line.timeMs,
                                         endMs = sanitizedLyrics.lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 4000L),
-                                        positionFlow = viewModel.playbackPosition,
+                                        positionReader = { viewModel.livePositionMs() },
                                         sungColor = colors.textPrimary,
                                         restColor = colors.textPrimary.copy(alpha = 0.4f),
                                         fontWeight = FontWeight.ExtraBold

@@ -399,11 +399,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private var lwData: com.ayashii.kuro.data.lyrics.LyricsData? = null
     private var lwSource: com.ayashii.kuro.data.lyrics.LyricsData? = null
+    private var lwSongJa = false
+    private var lwWarmRequested = false
     private var lwKey: String? = null
     private var lwCheckedAt = 0L
     private var lwHasWidgets = false
 
-    /** Kirim 3 baris lirik (sebelumnya/sekarang/berikutnya) ke widget lirik setiap baris berganti. */
+    /** Posisi lagu langsung dari pemutar (halus), dipakai efek karaoke di layar lirik. */
+    fun livePositionMs(): Long = mediaController?.currentPosition?.coerceAtLeast(0L) ?: _playbackPosition.value
+
+    /** Kirim 5 baris lirik (+ romaji dan terjemahan baris aktif) ke widget lirik setiap baris berganti. */
     private fun startLyricsWidgetSync() {
         viewModelScope.launch {
             delay(1500L)
@@ -433,11 +438,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         if (lyrics !== lwSource) {
                             lwSource = lyrics
                             lwData = lyrics?.copy(lines = com.ayashii.kuro.data.lyrics.LrcParser.sanitizeLines(lyrics.lines))
+                            lwSongJa = lwData?.lines?.any { com.ayashii.kuro.data.lyrics.Romanizer.hasKana(it.text) } == true
+                            lwWarmRequested = false
+                        }
+                        if (lwSongJa && !lwWarmRequested) {
+                            lwWarmRequested = true
+                            viewModelScope.launch { com.ayashii.kuro.data.lyrics.Romanizer.warmUpJapanese() }
                         }
                         val data = lwData
                         val lines = data?.lines.orEmpty()
                         val idx = if (data != null && data.isSynced) data.getCurrentLineIndex(pos) else -1
-                        val key = "${track?.id}|${lines.size}|${data?.source}|$idx"
+                        val curLine = if (idx >= 0) lines.getOrNull(idx) else null
+                        val key = "${track?.id}|${lines.size}|${data?.source}|$idx|" +
+                            "${com.ayashii.kuro.data.lyrics.Romanizer.japaneseReady.value}|${curLine?.translation}"
                         if (key == lwKey) return@collect
                         lwKey = key
                         val rows: List<String> = if (lines.isEmpty()) {
@@ -454,8 +467,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                                 lines.getOrNull(idx + 2)?.text.orEmpty()
                             )
                         }
+                        val romaji = curLine?.let { com.ayashii.kuro.data.lyrics.Romanizer.convert(it.text, lwSongJa) }.orEmpty()
+                        val translation = curLine?.translation.orEmpty()
                         com.ayashii.kuro.widget.pushLyricsWidget(
-                            getApplication(), track?.id, track?.thumbnailUrlForDisplay(256), rows
+                            getApplication(), track?.id, track?.thumbnailUrlForDisplay(256), rows, romaji, translation
                         )
                     } catch (e: CancellationException) {
                         throw e

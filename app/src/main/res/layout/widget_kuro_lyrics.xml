@@ -22,218 +22,116 @@
         android:paddingEnd="18dp"
         android:paddingBottom="10dp">
 
-        <ViewFlipper
+        <TextView
             android:id="@+id/lw_r1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:visibility="gone"
-            android:inAnimation="@anim/lw_in"
-            android:outAnimation="@anim/lw_out">
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=" "
+            android:textColor="#59FFFFFF"
+            android:textSize="11sp" 
+            android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/lw_r1_a"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-
-            <TextView
-                android:id="@+id/lw_r1_b"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-        </ViewFlipper>
-
-        <ViewFlipper
+        <TextView
             android:id="@+id/lw_r2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:inAnimation="@anim/lw_in"
-            android:outAnimation="@anim/lw_out">
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="Baris sebelumnya"
+            android:textColor="#99FFFFFF"
+            android:textSize="13sp" />
 
-            <TextView
-                android:id="@+id/lw_r2_a"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text="Baris sebelumnya"
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-
-            <TextView
-                android:id="@+id/lw_r2_b"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-        </ViewFlipper>
-
-        <ViewFlipper
+        <TextView
             android:id="@+id/lw_r3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:inAnimation="@anim/lw_in"
-            android:outAnimation="@anim/lw_out">
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="Lirik akan tampil di sini"
+            android:textColor="#FFFFFFFF"
+            android:textSize="19sp"
+        android:textStyle="bold"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="3dp" />
 
-            <TextView
-                android:id="@+id/lw_r3_a"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="2"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text="Lirik akan tampil di sini"
-                android:textColor="#FFFFFFFF"
-                android:textSize="19sp"
-                android:textStyle="bold"
-/>
+        <TextView
+            android:id="@+id/lw_rom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=" "
+            android:textColor="#99FFFFFF"
+            android:textSize="12sp" 
+            android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/lw_r3_b"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="2"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#FFFFFFFF"
-                android:textSize="19sp"
-                android:textStyle="bold"
-/>
-        </ViewFlipper>
+        <TextView
+            android:id="@+id/lw_tr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=" "
+            android:textColor="#99FFFFFF"
+            android:textSize="12sp" 
+            android:visibility="gone" />
 
-        <ViewFlipper
+        <TextView
             android:id="@+id/lw_r4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:inAnimation="@anim/lw_in"
-            android:outAnimation="@anim/lw_out">
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="saat lagu diputar"
+            android:textColor="#99FFFFFF"
+            android:textSize="13sp" />
 
-            <TextView
-                android:id="@+id/lw_r4_a"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text="saat lagu diputar"
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-
-            <TextView
-                android:id="@+id/lw_r4_b"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-        </ViewFlipper>
-
-        <ViewFlipper
+        <TextView
             android:id="@+id/lw_r5"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:visibility="gone"
-            android:inAnimation="@anim/lw_in"
-            android:outAnimation="@anim/lw_out">
-
-            <TextView
-                android:id="@+id/lw_r5_a"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-
-            <TextView
-                android:id="@+id/lw_r5_b"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text=" "
-                android:textColor="#99FFFFFF"
-                android:textSize="13sp"
-/>
-        </ViewFlipper>
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text=" "
+            android:textColor="#59FFFFFF"
+            android:textSize="11sp" 
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>
