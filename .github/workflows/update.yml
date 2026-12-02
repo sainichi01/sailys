@@ -1,0 +1,59 @@
+name: Update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update
+        run: |
+          python3 - <<'PY'
+          import sys
+          def rd(p): return open(p, encoding="utf-8").read()
+          def wr(p, s): open(p, "w", encoding="utf-8").write(s)
+          def rep(p, old, new):
+              s = rd(p)
+              if s.count(old) != 1:
+                  print("GAGAL: teks tidak cocok persis 1x di " + p + " -> " + old[:70]); sys.exit(1)
+              wr(p, s.replace(old, new))
+
+          rep("app/build.gradle.kts", "versionCode = 9", "versionCode = 10")
+          rep("app/build.gradle.kts", 'versionName = "1.0.8"', 'versionName = "1.0.9"')
+
+          v = "app/src/main/java/com/ayashii/kuro/viewmodel/MusicViewModel.kt"
+          rep(v, '''        viewModelScope.launch(Dispatchers.Default) {
+                      kotlinx.coroutines.flow.combine(_currentLyrics, _currentTrack, _playbackPosition) { l, t, p -> Triple(l, t, p) }
+                          .collect { (lyrics, track, pos) ->
+                              try {
+          ''', '''        viewModelScope.launch {
+                      delay(1500L)
+                      kotlinx.coroutines.flow.flow {
+                          while (true) {
+                              emit(Unit)
+                              delay(500L)
+                          }
+                      }
+                          .collect {
+                              try {
+                                  val lyrics = _currentLyrics.value
+                                  val track = _currentTrack.value
+                                  val ctrlPos = mediaController?.currentPosition
+                                  val pos = if (ctrlPos != null && ctrlPos >= 0L) ctrlPos else _playbackPosition.value
+          ''')
+          print("OK: widget lirik tetap berjalan saat aplikasi di latar")
+          PY
+
+      - name: Commit
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add -A
+          git commit -m "Perbaikan widget lirik, versi 1.0.9"
+          git push
