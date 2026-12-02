@@ -405,10 +405,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Kirim 3 baris lirik (sebelumnya/sekarang/berikutnya) ke widget lirik setiap baris berganti. */
     private fun startLyricsWidgetSync() {
-        viewModelScope.launch(Dispatchers.Default) {
-            kotlinx.coroutines.flow.combine(_currentLyrics, _currentTrack, _playbackPosition) { l, t, p -> Triple(l, t, p) }
-                .collect { (lyrics, track, pos) ->
+        viewModelScope.launch {
+            delay(1500L)
+            kotlinx.coroutines.flow.flow {
+                while (true) {
+                    emit(Unit)
+                    delay(500L)
+                }
+            }
+                .collect {
                     try {
+                        val lyrics = _currentLyrics.value
+                        val track = _currentTrack.value
+                        val ctrlPos = mediaController?.currentPosition
+                        val pos = if (ctrlPos != null && ctrlPos >= 0L) ctrlPos else _playbackPosition.value
                         val now = SystemClock.elapsedRealtime()
                         if (now - lwCheckedAt > 5000L) {
                             lwCheckedAt = now
