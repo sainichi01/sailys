@@ -36,12 +36,13 @@ fun KaraokeLyricText(
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     var progress by remember(text, startMs) { mutableStateOf(0f) }
     val readPosition by rememberUpdatedState(positionReader)
-    val span = (endMs - startMs).coerceAtLeast(600L)
+    val gapMs = (endMs - startMs).coerceAtLeast(600L).toFloat()
+    val sweepMs = minOf(gapMs * 0.9f, maxOf(800f, text.length * 100f))
 
     LaunchedEffect(text, startMs, endMs) {
         while (true) {
             withFrameNanos { }
-            progress = ((readPosition() - startMs).toFloat() / (span * 0.9f)).coerceIn(0f, 1f)
+            progress = ((readPosition() - startMs).toFloat() / sweepMs).coerceIn(0f, 1f)
         }
     }
 
