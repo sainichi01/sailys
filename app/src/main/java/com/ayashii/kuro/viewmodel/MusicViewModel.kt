@@ -397,6 +397,67 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) { updateKuroWidgets(getApplication()) }
     }
 
+    private var lwData: com.ayashii.kuro.data.lyrics.LyricsData? = null
+    private var lwSource: com.ayashii.kuro.data.lyrics.LyricsData? = null
+    private var lwKey: String? = null
+    private var lwCheckedAt = 0L
+    private var lwHasWidgets = false
+
+    /** Kirim 3 baris lirik (sebelumnya/sekarang/berikutnya) ke widget lirik setiap baris berganti. */
+    private fun startLyricsWidgetSync() {
+        viewModelScope.launch(Dispatchers.Default) {
+            kotlinx.coroutines.flow.combine(_currentLyrics, _currentTrack, _playbackPosition) { l, t, p -> Triple(l, t, p) }
+                .collect { (lyrics, track, pos) ->
+                    try {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lwCheckedAt > 5000L) {
+                            lwCheckedAt = now
+                            lwHasWidgets = runCatching {
+                                val app = getApplication<Application>()
+                                android.appwidget.AppWidgetManager.getInstance(app)
+                                    .getAppWidgetIds(ComponentName(app, com.ayashii.kuro.widget.KuroLyricsWidgetProvider::class.java))
+                                    .isNotEmpty()
+                            }.getOrDefault(false)
+                        }
+                        if (!lwHasWidgets) return@collect
+                        if (lyrics !== lwSource) {
+                            lwSource = lyrics
+                            lwData = lyrics?.copy(lines = com.ayashii.kuro.data.lyrics.LrcParser.sanitizeLines(lyrics.lines))
+                        }
+                        val data = lwData
+                        val lines = data?.lines.orEmpty()
+                        val idx = if (data != null && data.isSynced) data.getCurrentLineIndex(pos) else -1
+                        val key = "${track?.id}|${lines.size}|${data?.source}|$idx"
+                        if (key == lwKey) return@collect
+                        lwKey = key
+                        val prev: String
+                        val cur: String
+                        val next: String
+                        if (lines.isEmpty()) {
+                            prev = ""
+                            cur = track?.title ?: ""
+                            next = if (track != null) "Lirik tidak tersedia" else ""
+                        } else if (idx < 0) {
+                            prev = ""
+                            cur = "♪"
+                            next = lines.firstOrNull { it.timeMs > pos && it.text.isNotBlank() }?.text.orEmpty()
+                        } else {
+                            prev = lines.getOrNull(idx - 1)?.text.orEmpty()
+                            cur = lines[idx].text
+                            next = lines.getOrNull(idx + 1)?.text.orEmpty()
+                        }
+                        com.ayashii.kuro.widget.pushLyricsWidget(
+                            getApplication(), track?.id, track?.thumbnailUrlForDisplay(256), prev, cur, next
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.d("KuroVM", "Lyrics widget sync: ${e.message}")
+                    }
+                }
+        }
+    }
+
     fun selectLyricsSource(source: String) {
         val track = _currentTrack.value ?: return
         lyricsJob?.cancel()
@@ -505,6 +566,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        startLyricsWidgetSync()
         initializeMediaController()
         loadTrending()
 
