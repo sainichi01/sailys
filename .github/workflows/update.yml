@@ -1,0 +1,45 @@
+name: Update
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply
+        run: |
+          python3 - << 'PY'
+          import sys
+          def patch(path, pairs):
+              s = open(path, encoding="utf-8").read()
+              for old, new in pairs:
+                  if s.count(old) != 1:
+                      print("TIDAK COCOK di " + path + ": " + old[:60])
+                      sys.exit(1)
+                  s = s.replace(old, new)
+              open(path, "w", encoding="utf-8").write(s)
+
+          patch("app/src/main/java/com/ayashii/kuro/ui/components/KaraokeLyricText.kt", [
+              ("    val span = (endMs - startMs).coerceAtLeast(600L)\n",
+               "    val gapMs = (endMs - startMs).coerceAtLeast(600L).toFloat()\n"
+               "    val sweepMs = minOf(gapMs * 0.9f, maxOf(800f, text.length * 100f))\n"),
+              ("/ (span * 0.9f)", "/ sweepMs"),
+          ])
+          patch("app/build.gradle.kts", [
+              ("versionCode = 12", "versionCode = 13"),
+              ('versionName = "1.0.11"', 'versionName = "1.0.12"'),
+          ])
+          PY
+
+      - name: Commit
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add -A
+          git commit -m "Update"
+          git push
