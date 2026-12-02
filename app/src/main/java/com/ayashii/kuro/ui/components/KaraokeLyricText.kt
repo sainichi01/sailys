@@ -37,7 +37,7 @@ fun KaraokeLyricText(
     var progress by remember(text, startMs) { mutableStateOf(0f) }
     val readPosition by rememberUpdatedState(positionReader)
     val gapMs = (endMs - startMs).coerceAtLeast(600L).toFloat()
-    val sweepMs = minOf(gapMs * 0.9f, maxOf(800f, text.length * 100f))
+    val sweepMs = minOf(gapMs * 0.95f, maxOf(1500f, text.length * 180f))
 
     LaunchedEffect(text, startMs, endMs) {
         while (true) {

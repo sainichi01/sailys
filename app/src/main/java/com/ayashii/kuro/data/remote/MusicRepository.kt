@@ -337,6 +337,7 @@ class MusicRepository {
             }
         }
 
+        val webDeferred = async { fetchNewPipeSearchTracks(query) }
         val ytmTracks = coroutineScope {
             val songsDeferred = async { searchYouTubeMusicByParams(query, YTM_PARAMS_SONGS) }
             val generalDeferred = async { searchYouTubeMusicByParams(query, null) }
@@ -382,11 +383,7 @@ class MusicRepository {
             merged.values.toList()
         }
 
-        val fallbackTracks = if (ytmTracks.size < 8) {
-            fetchNewPipeSearchTracks(query)
-        } else {
-            emptyList()
-        }
+        val fallbackTracks = webDeferred.await().take(12)
 
         val combinedMap = LinkedHashMap<String, Track>()
         for (t in ytmTracks) {
@@ -2341,7 +2338,7 @@ class MusicRepository {
         if (query.isBlank()) return@withContext emptyList()
         when (filterType) {
             "Songs" -> searchYouTubeMusicByParams(query, YTM_PARAMS_SONGS)
-            "Videos" -> searchYouTubeMusicByParams(query, YTM_PARAMS_VIDEOS)
+            "Videos" -> (searchYouTubeMusicByParams(query, YTM_PARAMS_VIDEOS) + fetchNewPipeSearchTracks(query)).distinctBy { it.id }
             "Albums" -> searchYouTubeMusicByParams(query, YTM_PARAMS_ALBUMS)
             "Artists" -> searchYouTubeMusicByParams(query, YTM_PARAMS_ARTISTS)
             "Playlists" -> searchYouTubeMusicByParams(query, YTM_PARAMS_PLAYLISTS)
