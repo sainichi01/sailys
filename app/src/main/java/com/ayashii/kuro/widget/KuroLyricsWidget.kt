@@ -1,17 +1,50 @@
 package com.ayashii.kuro.widget
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import coil.Coil
@@ -19,6 +52,10 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.ayashii.kuro.MainActivity
 import com.ayashii.kuro.R
+import com.ayashii.kuro.data.settings.SettingsManager
+import com.ayashii.kuro.ui.theme.KuroAppTheme
+import com.ayashii.kuro.ui.theme.KuroTheme
+import com.ayashii.kuro.ui.theme.Typography
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,20 +69,29 @@ private val lwScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 internal fun lyricsWidgetBgMode(context: Context, id: Int): Int =
     context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getInt("bg_$id", 0)
 
-internal fun setLyricsWidgetBgMode(context: Context, id: Int, mode: Int) {
-    context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).edit().putInt("bg_$id", mode).apply()
+/** Jumlah baris yang tampil: 1, 3, atau 5. */
+internal fun lyricsWidgetLines(context: Context, id: Int): Int {
+    val n = context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getInt("lines_$id", 3)
+    return if (n == 1 || n == 5) n else 3
 }
 
-/** Dipanggil saat baris lirik aktif berganti: simpan 3 baris lalu gambar ulang semua widget lirik. */
-fun pushLyricsWidget(context: Context, trackId: String?, thumbUrl: String?, prev: String, cur: String, next: String) {
+internal fun saveLyricsWidgetSettings(context: Context, id: Int, mode: Int, lines: Int) {
+    context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).edit()
+        .putInt("bg_$id", mode)
+        .putInt("lines_$id", lines)
+        .apply()
+}
+
+/**
+ * Dipanggil saat baris lirik aktif berganti.
+ * rows = 5 baris: [dua sebelum, sebelum, SEKARANG, sesudah, dua sesudah]
+ */
+fun pushLyricsWidget(context: Context, trackId: String?, thumbUrl: String?, rows: List<String>) {
     val app = context.applicationContext
     val p = app.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE)
     val trackChanged = p.getString("track", null) != trackId
-    val edit = p.edit()
-        .putString("track", trackId)
-        .putString("prev", prev)
-        .putString("cur", cur)
-        .putString("next", next)
+    val edit = p.edit().putString("track", trackId)
+    for (k in 0..4) edit.putString("row$k", rows.getOrNull(k).orEmpty())
     if (trackChanged) edit.remove("accent")
     edit.apply()
     if (trackChanged) loadLyricsAccent(app, trackId, thumbUrl)
@@ -61,7 +107,7 @@ private fun loadLyricsAccent(app: Context, trackId: String?, url: String?) {
             val bitmap = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap ?: return@launch
             val palette = Palette.from(bitmap).maximumColorCount(16).generate()
             val base = palette.getDarkMutedColor(palette.getMutedColor(palette.getDominantColor(LW_DEFAULT_ACCENT)))
-            val accent = ColorUtils.blendARGB(base, Color.BLACK, 0.2f) or (0xFF shl 24)
+            val accent = ColorUtils.blendARGB(base, AndroidColor.BLACK, 0.2f) or (0xFF shl 24)
             val p = app.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE)
             if (p.getString("track", null) == trackId) {
                 p.edit().putInt("accent", accent).apply()
@@ -81,37 +127,77 @@ internal fun renderAllLyricsWidgets(context: Context) {
     }
 }
 
+private val LW_ROWS = intArrayOf(R.id.lw_r1, R.id.lw_r2, R.id.lw_r3, R.id.lw_r4, R.id.lw_r5)
+private val LW_ROWS_A = intArrayOf(R.id.lw_r1_a, R.id.lw_r2_a, R.id.lw_r3_a, R.id.lw_r4_a, R.id.lw_r5_a)
+private val LW_ROWS_B = intArrayOf(R.id.lw_r1_b, R.id.lw_r2_b, R.id.lw_r3_b, R.id.lw_r4_b, R.id.lw_r5_b)
+
 internal fun renderLyricsWidget(context: Context, manager: AppWidgetManager, id: Int) {
     val p = context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE)
     val mode = p.getInt("bg_$id", 0)
+    val count = lyricsWidgetLines(context, id)
     val accent = p.getInt("accent", LW_DEFAULT_ACCENT)
     val bgColor: Int
     val bgAlpha: Int
     when (mode) {
-        1 -> { bgColor = Color.BLACK; bgAlpha = 240 }
-        2 -> { bgColor = Color.WHITE; bgAlpha = 240 }
+        1 -> { bgColor = AndroidColor.BLACK; bgAlpha = 240 }
+        2 -> { bgColor = AndroidColor.WHITE; bgAlpha = 240 }
         3 -> { bgColor = accent; bgAlpha = 240 }
-        else -> { bgColor = Color.WHITE; bgAlpha = 0 }
+        else -> { bgColor = AndroidColor.WHITE; bgAlpha = 0 }
     }
     val lightBg = mode == 2
-    val mainColor = if (lightBg) 0xFF1B1B1F.toInt() else Color.WHITE
-    val dimColor = if (lightBg) 0x991B1B1F.toInt() else 0x99FFFFFF.toInt()
+    val base = if (lightBg) 0x1B1B1F else 0xFFFFFF
+    val mainColor = 0xFF000000.toInt() or base
+    val dimColor = 0x99000000.toInt() or base
+    val faintColor = 0x59000000.toInt() or base
 
-    var prev = p.getString("prev", "") ?: ""
-    var cur = p.getString("cur", "") ?: ""
-    var next = p.getString("next", "") ?: ""
-    if (prev.isBlank() && cur.isBlank() && next.isBlank()) {
-        cur = "Lirik akan tampil di sini"
-        next = "saat lagu diputar"
+    val rows = MutableList(5) { p.getString("row$it", "") ?: "" }
+    if (rows.all { it.isBlank() }) {
+        rows[2] = "Lirik akan tampil di sini"
+        rows[3] = "saat lagu diputar"
+    }
+    val shown = when (count) {
+        1 -> setOf(2)
+        3 -> setOf(1, 2, 3)
+        else -> setOf(0, 1, 2, 3, 4)
     }
 
     val views = RemoteViews(context.packageName, R.layout.widget_kuro_lyrics)
-    views.setTextViewText(R.id.lw_prev, if (prev.isBlank()) " " else prev)
-    views.setTextViewText(R.id.lw_cur, if (cur.isBlank()) " " else cur)
-    views.setTextViewText(R.id.lw_next, if (next.isBlank()) " " else next)
-    views.setTextColor(R.id.lw_prev, dimColor)
-    views.setTextColor(R.id.lw_cur, mainColor)
-    views.setTextColor(R.id.lw_next, dimColor)
+    val edit = p.edit()
+    for (k in 0..4) {
+        if (k !in shown) {
+            views.setViewVisibility(LW_ROWS[k], View.GONE)
+            continue
+        }
+        views.setViewVisibility(LW_ROWS[k], View.VISIBLE)
+        val text = rows[k].ifBlank { " " }
+        val tKey = "t_${id}_$k"
+        val pKey = "p_${id}_$k"
+        val last = p.getString(tKey, null)
+        var parity = p.getInt(pKey, 0)
+        // teks berubah -> tulis ke anak yang tersembunyi lalu tukar (memicu animasi geser + pudar)
+        if (last != null && last != text) parity = 1 - parity
+        val target = if (parity == 0) LW_ROWS_A[k] else LW_ROWS_B[k]
+        views.setTextViewText(target, text)
+
+        val color = when (k) {
+            2 -> mainColor
+            1, 3 -> dimColor
+            else -> faintColor
+        }
+        val size = when (count) {
+            1 -> 22f
+            3 -> if (k == 2) 19f else 13f
+            else -> when (k) { 2 -> 17f; 1, 3 -> 13f; else -> 11f }
+        }
+        for (v in intArrayOf(LW_ROWS_A[k], LW_ROWS_B[k])) {
+            views.setTextColor(v, color)
+            views.setTextViewTextSize(v, TypedValue.COMPLEX_UNIT_SP, size)
+        }
+        views.setInt(LW_ROWS[k], "setDisplayedChild", parity)
+        edit.putString(tKey, text).putInt(pKey, parity)
+    }
+    edit.apply()
+
     views.setInt(R.id.lw_bg, "setColorFilter", bgColor)
     views.setInt(R.id.lw_bg, "setImageAlpha", bgAlpha)
 
@@ -137,13 +223,16 @@ class KuroLyricsWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val edit = context.getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).edit()
-        appWidgetIds.forEach { edit.remove("bg_$it") }
+        appWidgetIds.forEach { id ->
+            edit.remove("bg_$id").remove("lines_$id")
+            for (k in 0..4) edit.remove("t_${id}_$k").remove("p_${id}_$k")
+        }
         edit.apply()
     }
 }
 
-/** Layar pengaturan widget lirik: pilih latar. Bisa dibuka lagi lewat tekan-lama widget (Android 12+). */
-class KuroLyricsWidgetConfigActivity : Activity() {
+/** Layar pengaturan widget lirik. Bisa dibuka lagi lewat tekan-lama widget (Android 12+). */
+class KuroLyricsWidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -153,16 +242,178 @@ class KuroLyricsWidgetConfigActivity : Activity() {
             finish()
             return
         }
-        val items = arrayOf("Transparan", "Hitam", "Putih", "Ikut warna sampul")
-        AlertDialog.Builder(this)
-            .setTitle("Latar widget lirik")
-            .setSingleChoiceItems(items, lyricsWidgetBgMode(this, widgetId)) { dialog, which ->
-                setLyricsWidgetBgMode(this, widgetId, which)
-                renderLyricsWidget(this, AppWidgetManager.getInstance(this), widgetId)
-                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-                dialog.dismiss()
+        val startMode = lyricsWidgetBgMode(this, widgetId)
+        val startLines = lyricsWidgetLines(this, widgetId)
+        val accent = getSharedPreferences(LW_PREFS, Context.MODE_PRIVATE).getInt("accent", LW_DEFAULT_ACCENT)
+        val themeMode = try {
+            SettingsManager.getInstance().themeMode.value
+        } catch (_: Throwable) {
+            SettingsManager.init(applicationContext).themeMode.value
+        }
+        setContent {
+            KuroTheme(themeMode = themeMode) {
+                var mode by remember { mutableStateOf(startMode) }
+                var lines by remember { mutableStateOf(startLines) }
+                LyricsWidgetConfigScreen(
+                    mode = mode,
+                    lines = lines,
+                    accent = accent,
+                    onMode = { mode = it },
+                    onLines = { lines = it },
+                    onSave = {
+                        saveLyricsWidgetSettings(this@KuroLyricsWidgetConfigActivity, widgetId, mode, lines)
+                        renderLyricsWidget(
+                            this@KuroLyricsWidgetConfigActivity,
+                            AppWidgetManager.getInstance(this@KuroLyricsWidgetConfigActivity),
+                            widgetId
+                        )
+                        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                        finish()
+                    },
+                    onCancel = { finish() }
+                )
             }
-            .setOnDismissListener { finish() }
-            .show()
+        }
+    }
+}
+
+@Composable
+private fun LyricsWidgetConfigScreen(
+    mode: Int,
+    lines: Int,
+    accent: Int,
+    onMode: (Int) -> Unit,
+    onLines: (Int) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val colors = KuroAppTheme.colors
+    val none = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x99000000))
+            .clickable(interactionSource = none, indication = null) { onCancel() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(colors.surface)
+                .clickable(interactionSource = none, indication = null) { }
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "Widget lirik",
+                style = Typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+
+            WidgetPreview(mode = mode, lines = lines, accent = accent)
+
+            Text("Latar", style = Typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("Transparan", "Hitam", "Putih", "Sampul").forEachIndexed { i, label ->
+                    OptionChip(label, mode == i, { onMode(i) }, Modifier.weight(1f))
+                }
+            }
+
+            Text("Jumlah baris", style = Typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(1, 3, 5).forEach { n ->
+                    OptionChip("$n baris", lines == n, { onLines(n) }, Modifier.weight(1f))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.accent)
+                    .clickable { onSave() }
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Simpan",
+                    style = Typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.background
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val colors = KuroAppTheme.colors
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colors.accent else colors.card)
+            .border(1.dp, if (selected) colors.accent else colors.border, RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = Typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) colors.background else colors.textPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun WidgetPreview(mode: Int, lines: Int, accent: Int) {
+    val sample = listOf("Dua baris lalu", "Baris sebelumnya", "Baris yang sedang dinyanyikan", "Baris berikutnya", "Dua baris lagi")
+    val shown = when (lines) {
+        1 -> listOf(2)
+        3 -> listOf(1, 2, 3)
+        else -> listOf(0, 1, 2, 3, 4)
+    }
+    val bgModifier = when (mode) {
+        1 -> Modifier.background(Color.Black)
+        2 -> Modifier.background(Color.White)
+        3 -> Modifier.background(Color(accent))
+        else -> Modifier.background(Brush.linearGradient(listOf(Color(0xFF3A5A8C), Color(0xFF8C3A6A))))
+    }
+    val textBase = if (mode == 2) Color(0xFF1B1B1F) else Color.White
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(130.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .then(bgModifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            shown.forEach { k ->
+                val alpha = when (k) { 2 -> 1f; 1, 3 -> 0.6f; else -> 0.35f }
+                val size = when (lines) {
+                    1 -> 20f
+                    3 -> if (k == 2) 17f else 12f
+                    else -> when (k) { 2 -> 15f; 1, 3 -> 12f; else -> 10f }
+                }
+                Text(
+                    text = sample[k],
+                    color = textBase.copy(alpha = alpha),
+                    fontSize = size.sp,
+                    fontWeight = if (k == 2) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 2.dp, horizontal = 12.dp)
+                )
+            }
+        }
     }
 }

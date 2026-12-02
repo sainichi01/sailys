@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -197,7 +198,7 @@ fun FullScreenLyricsSheet(
                 val info = listState.layoutInfo
                 val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
                 val itemCenter = item.offset + item.size / 2f
-                listState.animateScrollBy(itemCenter - viewportCenter)
+                listState.animateScrollBy(itemCenter - viewportCenter, tween(durationMillis = 520, easing = FastOutSlowInEasing))
             }
         }
     }
@@ -466,6 +467,11 @@ fun FullScreenLyricsSheet(
                                 animationSpec = KuroMotion.appleFluidSpring(),
                                 label = "lyrics_line_offset_x"
                             )
+                            val lineScale by animateFloatAsState(
+                                targetValue = if (isActive) 1f else 0.9f,
+                                animationSpec = KuroMotion.appleFluidSpring(),
+                                label = "lyrics_line_scale"
+                            )
 
                             val textColor by animateColorAsState(
                                 targetValue = if (isActive) colors.textPrimary else colors.textSecondary,
@@ -479,19 +485,34 @@ fun FullScreenLyricsSheet(
                                     .graphicsLayer {
                                         alpha = lineAlpha
                                         translationX = lineOffsetX
+                                        scaleX = lineScale
+                                        scaleY = lineScale
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
                                     }
                                     .clickable {
                                         viewModel.seekTo(line.timeMs)
                                     }
                                     .padding(vertical = 4.dp)
                             ) {
-                                Text(
-                                    text = line.text,
-                                    fontSize = 23.sp,
-                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
-                                    color = textColor,
-                                    lineHeight = 31.sp
-                                )
+                                if (isActive && sanitizedLyrics.isSynced) {
+                                    KaraokeLyricText(
+                                        text = line.text,
+                                        startMs = line.timeMs,
+                                        endMs = sanitizedLyrics.lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 4000L),
+                                        positionFlow = viewModel.playbackPosition,
+                                        sungColor = colors.textPrimary,
+                                        restColor = colors.textPrimary.copy(alpha = 0.4f),
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                } else {
+                                    Text(
+                                        text = line.text,
+                                        fontSize = 23.sp,
+                                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
+                                        color = textColor,
+                                        lineHeight = 31.sp
+                                    )
+                                }
 
                                 val romaji = remember(line.text, jaReady, songJapanese) { Romanizer.convert(line.text, songJapanese) }
                                 if (showRomaji && !romaji.isNullOrBlank()) {

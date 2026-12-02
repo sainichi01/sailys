@@ -440,24 +440,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         val key = "${track?.id}|${lines.size}|${data?.source}|$idx"
                         if (key == lwKey) return@collect
                         lwKey = key
-                        val prev: String
-                        val cur: String
-                        val next: String
-                        if (lines.isEmpty()) {
-                            prev = ""
-                            cur = track?.title ?: ""
-                            next = if (track != null) "Lirik tidak tersedia" else ""
+                        val rows: List<String> = if (lines.isEmpty()) {
+                            listOf("", "", track?.title ?: "", if (track != null) "Lirik tidak tersedia" else "", "")
                         } else if (idx < 0) {
-                            prev = ""
-                            cur = "♪"
-                            next = lines.firstOrNull { it.timeMs > pos && it.text.isNotBlank() }?.text.orEmpty()
+                            val upcoming = lines.filter { it.timeMs > pos && it.text.isNotBlank() }
+                            listOf("", "", "♪", upcoming.getOrNull(0)?.text.orEmpty(), upcoming.getOrNull(1)?.text.orEmpty())
                         } else {
-                            prev = lines.getOrNull(idx - 1)?.text.orEmpty()
-                            cur = lines[idx].text
-                            next = lines.getOrNull(idx + 1)?.text.orEmpty()
+                            listOf(
+                                lines.getOrNull(idx - 2)?.text.orEmpty(),
+                                lines.getOrNull(idx - 1)?.text.orEmpty(),
+                                lines[idx].text,
+                                lines.getOrNull(idx + 1)?.text.orEmpty(),
+                                lines.getOrNull(idx + 2)?.text.orEmpty()
+                            )
                         }
                         com.ayashii.kuro.widget.pushLyricsWidget(
-                            getApplication(), track?.id, track?.thumbnailUrlForDisplay(256), prev, cur, next
+                            getApplication(), track?.id, track?.thumbnailUrlForDisplay(256), rows
                         )
                     } catch (e: CancellationException) {
                         throw e
