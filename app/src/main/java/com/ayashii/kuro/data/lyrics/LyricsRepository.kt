@@ -143,7 +143,7 @@ class LyricsRepository(private val context: Context) {
         if (liriqoResult is LyricsFetchResult.Success) {
             val sanitizedLines = LrcParser.sanitizeLines(liriqoResult.data.lines)
             if (isValidLyricsLines(sanitizedLines)) {
-                lyrics = liriqoResult.data.copy(lines = sanitizedLines)
+                lyrics = liriqoResult.data.copy(lines = sanitizedLines, source = "Liriqo")
             }
         }
 
@@ -154,7 +154,7 @@ class LyricsRepository(private val context: Context) {
             if (fb is LyricsFetchResult.Success && (lyrics == null || fb.data.isSynced)) {
                 val fbLines = LrcParser.sanitizeLines(fb.data.lines)
                 if (isValidLyricsLines(fbLines)) {
-                    lyrics = fb.data.copy(lines = fbLines)
+                    lyrics = fb.data.copy(lines = fbLines, source = "LrcLib")
                 }
             }
         }
@@ -164,7 +164,7 @@ class LyricsRepository(private val context: Context) {
             val sm = fetchFromSimpMusic(trackId, title, artist, durationSeconds)
             simpResult = sm
             if (sm is LyricsFetchResult.Success) {
-                lyrics = sm.data
+                lyrics = sm.data.copy(source = "SimpMusic")
             }
         }
 
@@ -209,6 +209,41 @@ class LyricsRepository(private val context: Context) {
         }
 
         lyrics
+    }
+
+    /** Ambil lirik hanya dari satu sumber pilihan pengguna, lalu simpan sebagai lirik lagu itu. */
+    suspend fun getLyricsFromSource(
+        source: String,
+        trackId: String,
+        title: String,
+        artist: String,
+        durationSeconds: Long = 0L
+    ): LyricsData? = withContext(Dispatchers.IO) {
+        val cleanTitle = cleanSearchTerm(title)
+        val cleanArtist = cleanSearchTerm(artist)
+        val result = when (source) {
+            "Liriqo" -> fetchFromLiriqo(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+            "LrcLib" -> fetchFromLrcLib(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+            "SimpMusic" -> fetchFromSimpMusic(trackId, title, artist, durationSeconds)
+            else -> return@withContext null
+        }
+        if (result !is LyricsFetchResult.Success) return@withContext null
+        val lines = if (source == "SimpMusic") result.data.lines else LrcParser.sanitizeLines(result.data.lines)
+        if (!isValidLyricsLines(lines)) return@withContext null
+        val chosen = result.data.copy(lines = lines, source = source)
+        try {
+            pruneDiskCacheIfNeeded()
+            File(diskCacheDir, "$trackId.json").writeText(serializeLyricsJson(chosen))
+            File(diskCacheDir, "$trackId.empty").delete()
+            diskCacheDir.listFiles { f -> f.name.startsWith("${trackId}_") && f.name.endsWith(".json") }
+                ?.forEach { it.delete() }
+        } catch (_: Exception) {}
+        synchronized(memCache) {
+            memCache.remove(trackId)
+            memCache.snapshot().keys.filter { it.startsWith("${trackId}_") }.forEach { memCache.remove(it) }
+        }
+        synchronized(negativeCache) { negativeCache.remove(trackId) }
+        chosen
     }
 
     private fun pruneDiskCacheIfNeeded() {
@@ -640,6 +675,7 @@ class LyricsRepository(private val context: Context) {
             put("title", data.title)
             put("artist", data.artist)
             put("isSynced", data.isSynced)
+            if (data.source != null) put("source", data.source)
             val linesArr = JSONArray()
             data.lines.forEach { line ->
                 val lineObj = JSONObject().apply {
@@ -677,7 +713,7 @@ class LyricsRepository(private val context: Context) {
             }
             val sanitizedLines = LrcParser.sanitizeLines(rawLines)
             if (!isValidLyricsLines(sanitizedLines)) return null
-            LyricsData(trackId, title, artist, sanitizedLines, isSynced)
+            LyricsData(trackId, title, artist, sanitizedLines, isSynced, root.optString("source").takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             null
         }

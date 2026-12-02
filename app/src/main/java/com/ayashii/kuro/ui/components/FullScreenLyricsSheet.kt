@@ -135,6 +135,7 @@ fun FullScreenLyricsSheet(
         if (songJapanese) Romanizer.warmUpJapanese()
     }
     var showLangPickerDialog by remember { mutableStateOf(false) }
+    var showSourceDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isUserDragging by listState.interactionSource.collectIsDraggedAsState()
     var userScrolledRecently by remember { mutableStateOf(false) }
@@ -519,6 +520,25 @@ fun FullScreenLyricsSheet(
 
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(colors.card)
+                                    .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+                                    .clickable { showSourceDialog = true }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Lirik dari ${sanitizedLyrics.source ?: "..."} ▾",
+                                    style = Typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
+                                )
+                            }
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
                             val hasRomaji = remember(sanitizedLyrics, jaReady, songJapanese) {
                                 sanitizedLyrics.lines.any { Romanizer.convert(it.text, songJapanese) != null }
                             }
@@ -636,6 +656,17 @@ fun FullScreenLyricsSheet(
                 onPlayPauseClick = onPlayPauseClick
             )
         }
+    }
+
+    if (showSourceDialog) {
+        LyricsSourcePickerDialog(
+            current = sanitizedLyrics?.source,
+            onSelect = { selected ->
+                showSourceDialog = false
+                viewModel.selectLyricsSource(selected)
+            },
+            onDismiss = { showSourceDialog = false }
+        )
     }
 
     if (showLangPickerDialog) {

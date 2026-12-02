@@ -25,7 +25,8 @@ data class LyricsData(
     val title: String,
     val artist: String,
     val lines: List<LyricLine>,
-    val isSynced: Boolean = true
+    val isSynced: Boolean = true,
+    val source: String? = null
 ) {
     fun getCurrentLineIndex(positionMs: Long): Int {
         if (!isSynced || lines.isEmpty()) return -1

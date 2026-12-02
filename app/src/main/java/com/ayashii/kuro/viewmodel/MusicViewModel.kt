@@ -397,6 +397,38 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) { updateKuroWidgets(getApplication()) }
     }
 
+    fun selectLyricsSource(source: String) {
+        val track = _currentTrack.value ?: return
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch(Dispatchers.IO) {
+            _isLoadingLyrics.value = true
+            try {
+                val durSec = if (_duration.value > 0) _duration.value / 1000L else track.durationSeconds
+                val data = lyricsRepository.getLyricsFromSource(source, track.id, track.title, track.artist, durSec)
+                if (_currentTrack.value?.id != track.id) return@launch
+                if (data == null) {
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(getApplication(), "Lirik tidak ditemukan di $source", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    _currentLyrics.value = data
+                    if (settingsManager.autoTranslate.value && data.lines.isNotEmpty()) {
+                        val translated = lyricsRepository.translateLyrics(data, settingsManager.lyricsLanguage.value)
+                        if (_currentTrack.value?.id == track.id) {
+                            _currentLyrics.value = translated
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("KuroVM", "Select lyrics source error: ${e.message}")
+            } finally {
+                _isLoadingLyrics.value = false
+            }
+        }
+    }
+
     fun retranslateActiveLyrics(
         sourceLyrics: com.ayashii.kuro.data.lyrics.LyricsData? = _currentLyrics.value,
         targetLang: com.ayashii.kuro.data.settings.LyricsLanguage = settingsManager.lyricsLanguage.value
