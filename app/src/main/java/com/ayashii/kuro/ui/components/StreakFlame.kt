@@ -99,20 +99,21 @@ private fun basePath(k: Float, tipDx: Float = 0f, rightDx: Float = 0f, leftDx: F
     return p
 }
 
+// Lidah api melengkung: P0, C1a, C1b, ujung, C2a, C2b, P1 (7 titik)
 private val Spikes = listOf(
-    floatArrayOf(22f, 54f, 12f, 26f, 36f, 42f),
-    floatArrayOf(78f, 46f, 96f, 26f, 92f, 62f),
-    floatArrayOf(32f, 38f, 30f, 6f, 48f, 26f),
-    floatArrayOf(66f, 28f, 82f, 8f, 80f, 42f),
-    floatArrayOf(14f, 72f, 2f, 46f, 26f, 58f)
+    floatArrayOf(20f, 62f, 12f, 48f, 11f, 34f, 15f, 18f, 22f, 30f, 32f, 38f, 38f, 48f),
+    floatArrayOf(68f, 44f, 80f, 42f, 90f, 36f, 95f, 22f, 97f, 36f, 95f, 52f, 88f, 66f),
+    floatArrayOf(30f, 50f, 27f, 36f, 29f, 20f, 35f, 3f, 40f, 14f, 46f, 22f, 52f, 30f),
+    floatArrayOf(60f, 34f, 70f, 28f, 76f, 18f, 80f, 6f, 85f, 20f, 86f, 36f, 80f, 52f),
+    floatArrayOf(12f, 76f, 6f, 68f, 3f, 56f, 4f, 42f, 12f, 48f, 20f, 52f, 26f, 58f)
 )
 private val SpikeTier = intArrayOf(1, 2, 3, 5, 7)
 
 private fun spikePath(k: Float, v: FloatArray, dx: Float = 0f): Path {
     val p = Path()
     p.moveTo(v[0] * k, v[1] * k)
-    p.lineTo((v[2] + dx) * k, v[3] * k)
-    p.lineTo(v[4] * k, v[5] * k)
+    p.cubicTo(v[2] * k, v[3] * k, (v[4] + dx * 0.6f) * k, v[5] * k, (v[6] + dx) * k, v[7] * k)
+    p.cubicTo((v[8] + dx * 0.6f) * k, v[9] * k, v[10] * k, v[11] * k, v[12] * k, v[13] * k)
     p.close()
     return p
 }
@@ -179,14 +180,21 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
             rotate(sway, pivot)
             scale(sx, sy, pivot)
         }) {
-            val brush = Brush.verticalGradient(listOf(oT, oB), startY = 0f, endY = fl)
-            drawPath(basePath(k, 4f * w1, 3f * w2, 3f * w3), brush)
+            val back = Brush.verticalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.lerp(oT, Color.Black, 0.12f),
+                    androidx.compose.ui.graphics.lerp(oB, Color.Black, 0.16f)
+                ),
+                startY = 0f, endY = fl
+            )
             for (i in Spikes.indices) {
                 if (style.tier >= SpikeTier[i]) {
-                    val dx = 3.5f * sin(2f * PI.toFloat() * time * (10f + i * 3f) + i)
-                    drawPath(spikePath(k, Spikes[i], dx), brush)
+                    val dx = 3f * sin(2f * PI.toFloat() * time * (10f + i * 3f) + i)
+                    drawPath(spikePath(k, Spikes[i], dx), back)
                 }
             }
+            val brush = Brush.verticalGradient(listOf(oT, oB), startY = 0f, endY = fl)
+            drawPath(basePath(k, 4f * w1, 3f * w2, 3f * w3), brush)
         }
 
         // lapisan tengah
