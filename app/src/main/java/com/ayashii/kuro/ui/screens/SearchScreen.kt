@@ -151,6 +151,8 @@ fun SearchScreen(
     val searchResults by viewModel.searchResults.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState()
     val isSearching by viewModel.isSearching.collectAsState()
+    val searchHasMore by viewModel.searchHasMore.collectAsState()
+    val isLoadingMoreSearch by viewModel.isLoadingMoreSearch.collectAsState()
     val isPlayerExpanded by viewModel.isPlayerExpanded.collectAsState()
     val activeBrowseDetails by viewModel.activeBrowseDetails.collectAsState()
     val isLoadingBrowseDetails by viewModel.isLoadingBrowseDetails.collectAsState()
@@ -712,6 +714,28 @@ fun SearchScreen(
                                                 tint = colors.textMuted,
                                                 modifier = Modifier.size(20.dp)
                                             )
+                                        }
+                                    }
+                                }
+
+                                if (searchHasMore) {
+                                    item(key = "search_load_more", contentType = "search_load_more") {
+                                        androidx.compose.runtime.LaunchedEffect(searchResults.size) {
+                                            viewModel.loadMoreSearch()
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 18.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isLoadingMoreSearch) {
+                                                CircularProgressIndicator(
+                                                    color = colors.accent,
+                                                    strokeWidth = 2.dp,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

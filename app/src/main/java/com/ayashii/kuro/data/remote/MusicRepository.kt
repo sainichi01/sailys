@@ -325,6 +325,138 @@ class MusicRepository {
         return ""
     }
 
+    private val searchTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun searchTokenKey(query: String, params: String?): String =
+        query.trim().lowercase() + "|" + (params ?: "")
+
+    private fun rememberSearchToken(query: String, params: String?, jsonStr: String) {
+        val key = searchTokenKey(query, params)
+        if (params.isNullOrBlank()) {
+            searchTokens.remove(key)
+            return
+        }
+        val token = try {
+            val root = org.json.JSONObject(jsonStr)
+            val sections = root.optJSONObject("contents")
+                ?.optJSONObject("tabbedSearchResultsRenderer")
+                ?.optJSONArray("tabs")
+                ?.optJSONObject(0)
+                ?.optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("sectionListRenderer")
+                ?.optJSONArray("contents")
+            var found: String? = null
+            if (sections != null) {
+                for (i in 0 until sections.length()) {
+                    val shelf = sections.optJSONObject(i)?.optJSONObject("musicShelfRenderer") ?: continue
+                    found = extractContinuationToken(shelf)
+                    if (found != null) break
+                }
+            }
+            found
+        } catch (e: Exception) {
+            null
+        }
+        if (token != null) searchTokens[key] = token else searchTokens.remove(key)
+    }
+
+    private fun searchParamsFor(filterType: String): List<String> = when (filterType) {
+        "All" -> listOf(YTM_PARAMS_SONGS, YTM_PARAMS_VIDEOS)
+        "Songs" -> listOf(YTM_PARAMS_SONGS)
+        "Videos" -> listOf(YTM_PARAMS_VIDEOS)
+        "Albums" -> listOf(YTM_PARAMS_ALBUMS)
+        "Artists" -> listOf(YTM_PARAMS_ARTISTS)
+        "Playlists" -> listOf(YTM_PARAMS_PLAYLISTS)
+        else -> emptyList()
+    }
+
+    fun hasMoreSearch(query: String, filterType: String): Boolean =
+        searchParamsFor(filterType).any { searchTokens.containsKey(searchTokenKey(query, it)) }
+
+    suspend fun searchMoreTracks(query: String, filterType: String): List<Track> = withContext(Dispatchers.IO) {
+        for (params in searchParamsFor(filterType)) {
+            val key = searchTokenKey(query, params)
+            val token = searchTokens[key] ?: continue
+            val (tracks, next) = fetchSearchContinuation(token)
+            if (next != null && next != token) searchTokens[key] = next else searchTokens.remove(key)
+            if (tracks.isNotEmpty()) return@withContext tracks
+        }
+        emptyList()
+    }
+
+    private fun fetchSearchContinuation(token: String): Pair<List<Track>, String?> {
+        return try {
+            val auth = com.ayashii.kuro.data.auth.AuthManager.getInstance()
+            val origin = "https://music.youtube.com"
+            val visitorData = ensureVisitorData()
+            val payload = org.json.JSONObject().apply {
+                put("context", org.json.JSONObject().apply {
+                    put("client", org.json.JSONObject().apply {
+                        put("clientName", YTM_CLIENT_NAME)
+                        put("clientVersion", YTM_CLIENT_VERSION)
+                        val (_, glCode) = resolveHlGl()
+                        put("hl", "en")
+                        put("gl", glCode)
+                        if (!visitorData.isNullOrBlank()) {
+                            put("visitorData", visitorData)
+                        }
+                    })
+                })
+            }
+            val enc = java.net.URLEncoder.encode(token, "UTF-8")
+            val reqBuilder = okhttp3.Request.Builder()
+                .url("$origin/youtubei/v1/search?ctoken=$enc&continuation=$enc&type=next&prettyPrint=false")
+                .header("Content-Type", "application/json")
+                .header("User-Agent", YTM_USER_AGENT)
+                .header("Origin", origin)
+                .header("Referer", "$origin/")
+                .header("X-Origin", origin)
+                .header("X-YouTube-Client-Name", "67")
+                .header("X-YouTube-Client-Version", YTM_CLIENT_VERSION)
+            if (!visitorData.isNullOrBlank()) {
+                reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+            }
+            auth.applyAuthToRequest(reqBuilder, payload, origin)
+            reqBuilder.post(payload.toString().toRequestBody("application/json".toMediaType()))
+
+            val jsonStr = HttpClientProvider.client.newCall(reqBuilder.build()).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
+            } ?: return Pair(emptyList(), null)
+
+            val root = org.json.JSONObject(jsonStr)
+            var shelf: org.json.JSONObject? = root.optJSONObject("continuationContents")
+                ?.optJSONObject("musicShelfContinuation")
+            if (shelf == null) {
+                val items = root.optJSONArray("onResponseReceivedActions")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("appendContinuationItemsAction")
+                    ?.optJSONArray("continuationItems")
+                if (items != null) {
+                    shelf = org.json.JSONObject().put("contents", items)
+                }
+            }
+            if (shelf == null) return Pair(emptyList(), null)
+
+            val items = shelf.optJSONArray("contents")
+            val seen = HashSet<String>()
+            val tracks = ArrayList<Track>()
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val itemObj = items.optJSONObject(i) ?: continue
+                    val parsed = parseSingleTrackItem(itemObj)
+                    if (parsed != null && parsed.id.isNotBlank() && seen.add(parsed.id)) {
+                        tracks.add(parsed)
+                    }
+                }
+            }
+            Pair(tracks, extractContinuationToken(shelf))
+        } catch (e: Exception) {
+            Log.e("MusicRepository", "YTM search continuation failed: ${e.message}")
+            Pair(emptyList(), null)
+        }
+    }
+
     suspend fun searchTracks(query: String): List<Track> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
         val q = query.trim().lowercase()
@@ -481,6 +613,7 @@ class MusicRepository {
 
             val response = client.newCall(reqBuilder.build()).execute()
             val jsonStr = response.use { it.body?.string() } ?: return emptyList()
+            rememberSearchToken(query, params, jsonStr)
             val canUseNativeSongParser = params == null || params == YTM_PARAMS_SONGS || params == YTM_PARAMS_VIDEOS
             val nativeParsed = if (canUseNativeSongParser) {
                 com.ayashii.kuro.data.native.KuroNativeCore.parseYtmSearch(jsonStr)

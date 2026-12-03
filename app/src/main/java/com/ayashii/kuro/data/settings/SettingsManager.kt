@@ -182,6 +182,9 @@ class SettingsManager private constructor(private val context: Context) {
     private val _autoTranslate = MutableStateFlow(prefs.getBoolean(KEY_AUTO_TRANSLATE, true))
     val autoTranslate: StateFlow<Boolean> = _autoTranslate.asStateFlow()
 
+    private val _vinylCover = MutableStateFlow(prefs.getBoolean(KEY_VINYL_COVER, true))
+    val vinylCover: StateFlow<Boolean> = _vinylCover.asStateFlow()
+
     private val _downloadTreeUri = MutableStateFlow(prefs.getString(KEY_DOWNLOAD_TREE_URI, null))
     val downloadTreeUri: StateFlow<String?> = _downloadTreeUri.asStateFlow()
 
@@ -298,6 +301,11 @@ class SettingsManager private constructor(private val context: Context) {
             .putString(KEY_AUDIO_QUALITY, subQuality.parent.name)
             .putString(KEY_AUDIO_SUB_QUALITY, subQuality.name)
             .apply()
+    }
+
+    fun setVinylCover(enabled: Boolean) {
+        _vinylCover.value = enabled
+        prefs.edit().putBoolean(KEY_VINYL_COVER, enabled).apply()
     }
 
     fun setAutoTranslate(enabled: Boolean) {
@@ -488,6 +496,7 @@ class SettingsManager private constructor(private val context: Context) {
         private const val KEY_AUDIO_QUALITY = "audio_quality"
         private const val KEY_AUDIO_SUB_QUALITY = "audio_sub_quality"
         private const val KEY_AUTO_TRANSLATE = "lyrics_auto_translate"
+        private const val KEY_VINYL_COVER = "vinyl_cover"
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
         private const val KEY_DOWNLOAD_SUB_QUALITY = "download_sub_quality"
 

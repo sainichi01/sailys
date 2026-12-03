@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -108,6 +109,7 @@ fun SettingsDialog(
     val currentQuality by settingsManager.audioQuality.collectAsState()
     val currentSubQuality by settingsManager.audioSubQuality.collectAsState()
     val autoTranslate by settingsManager.autoTranslate.collectAsState()
+    val vinylCover by settingsManager.vinylCover.collectAsState()
     val downloadTreeUri by settingsManager.downloadTreeUri.collectAsState()
     val downloadSubQuality by settingsManager.downloadSubQuality.collectAsState()
 
@@ -413,6 +415,53 @@ fun SettingsDialog(
                                     onClick = { showLyricsLangPicker = true }
                                 )
                             }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    SettingsSectionHeader(text = stringResource(R.string.settings_section_display))
+                    SettingsGroupCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingsIconBadge(icon = Icons.Outlined.Album)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_vinyl_title),
+                                        style = Typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_vinyl_desc),
+                                        style = Typography.bodySmall,
+                                        color = colors.textMuted,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Switch(
+                                checked = vinylCover,
+                                onCheckedChange = { settingsManager.setVinylCover(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = colors.background,
+                                    checkedTrackColor = colors.accent,
+                                    uncheckedThumbColor = colors.textSecondary,
+                                    uncheckedTrackColor = colors.surface
+                                )
+                            )
                         }
                     }
 

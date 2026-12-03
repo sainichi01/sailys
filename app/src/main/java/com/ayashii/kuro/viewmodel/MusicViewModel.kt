@@ -188,6 +188,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSearching = MutableStateFlow(false)
     val isSearching = _isSearching.asStateFlow()
 
+    private val _searchHasMore = MutableStateFlow(false)
+    val searchHasMore = _searchHasMore.asStateFlow()
+    private val _isLoadingMoreSearch = MutableStateFlow(false)
+    val isLoadingMoreSearch = _isLoadingMoreSearch.asStateFlow()
+    private var lastSearchQuery = ""
+    private var lastSearchFilter = "All"
+    private var loadMoreJob: kotlinx.coroutines.Job? = null
+
     val isShuffle: StateFlow<Boolean> = queueManager.isShuffle
     val repeatMode: StateFlow<Int> = queueManager.repeatMode
     val consecutiveErrors: StateFlow<Int> = queueManager.consecutiveErrors
@@ -1323,9 +1331,41 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         searchJob = viewModelScope.launch {
             delay(360)
             _isSearching.value = true
+            beginSearchState(query, "All")
             val results = repository.searchTracks(query)
             _searchResults.value = results
+            _searchHasMore.value = repository.hasMoreSearch(query, "All")
             _isSearching.value = false
+        }
+    }
+
+    private fun beginSearchState(query: String, filterType: String) {
+        loadMoreJob?.cancel()
+        _isLoadingMoreSearch.value = false
+        _searchHasMore.value = false
+        lastSearchQuery = query
+        lastSearchFilter = filterType
+    }
+
+    fun loadMoreSearch() {
+        if (_isLoadingMoreSearch.value || _isSearching.value || !_searchHasMore.value) return
+        val q = lastSearchQuery
+        val f = lastSearchFilter
+        if (q.isBlank()) return
+        loadMoreJob = viewModelScope.launch {
+            _isLoadingMoreSearch.value = true
+            try {
+                val more = repository.searchMoreTracks(q, f)
+                if (q == lastSearchQuery && f == lastSearchFilter) {
+                    val existing = _searchResults.value
+                    val seen = existing.mapTo(HashSet()) { it.id }
+                    val fresh = more.filter { seen.add(it.id) }
+                    if (fresh.isNotEmpty()) _searchResults.value = existing + fresh
+                    _searchHasMore.value = repository.hasMoreSearch(q, f)
+                }
+            } finally {
+                _isLoadingMoreSearch.value = false
+            }
         }
     }
 
@@ -1340,8 +1380,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         searchJob = viewModelScope.launch {
             _isSearching.value = true
+            beginSearchState(query, "All")
             val results = repository.searchTracks(query)
             _searchResults.value = results
+            _searchHasMore.value = repository.hasMoreSearch(query, "All")
             _isSearching.value = false
 
             launch(Dispatchers.IO) {
@@ -1364,12 +1406,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         searchJob = viewModelScope.launch {
             _isSearching.value = true
+            beginSearchState(query, filterType)
             val results = if (filterType == "All") {
                 repository.searchTracks(query)
             } else {
                 repository.searchByCategoryFilter(query, filterType)
             }
             _searchResults.value = results
+            _searchHasMore.value = repository.hasMoreSearch(query, filterType)
             _isSearching.value = false
         }
     }

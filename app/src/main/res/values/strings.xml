@@ -274,4 +274,12 @@ You</string>
     <string name="settings_theme_short_system">System</string>
     <string name="settings_theme_short_dark">Dark</string>
     <string name="settings_theme_short_light">Light</string>
+    <string name="streak_days_label">%1$d-day streak</string>
+    <string name="streak_start">Start your streak</string>
+    <string name="streak_today_progress">Today %1$s / 3:00</string>
+    <string name="streak_done_today">Done for today</string>
+    <string name="streak_best">Best %1$d</string>
+    <string name="settings_section_display">DISPLAY</string>
+    <string name="settings_vinyl_title">Vinyl record cover</string>
+    <string name="settings_vinyl_desc">Round cover that spins while a song plays</string>
 </resources>

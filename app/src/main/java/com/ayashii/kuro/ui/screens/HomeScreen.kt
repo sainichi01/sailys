@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material.icons.filled.PlayArrow
@@ -668,6 +669,94 @@ fun HomeScreen(
     }
 }
 
+@Composable
+private fun StreakCard() {
+    val colors = KuroAppTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val manager = remember { com.ayashii.kuro.data.streak.StreakManager.get(context) }
+    val state by manager.state.collectAsState()
+    LaunchedEffect(Unit) { manager.refresh() }
+
+    val flame = Color(0xFFFF7A1A)
+    val flameColor = if (state.doneToday) flame else colors.textMuted
+    val goalMs = com.ayashii.kuro.data.streak.StreakManager.GOAL_MS
+    val progress = if (state.doneToday) 1f else (state.todayMs.toFloat() / goalMs.toFloat()).coerceIn(0f, 1f)
+    val shownSec = (state.todayMs.coerceAtMost(goalMs) / 1000L).toInt()
+    val shape = RoundedCornerShape(18.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(shape)
+            .background(colors.card)
+            .border(1.dp, colors.border.copy(alpha = 0.5f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(flameColor.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.LocalFireDepartment,
+                contentDescription = null,
+                tint = flameColor,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (state.current > 0) {
+                    stringResource(R.string.streak_days_label, state.current)
+                } else {
+                    stringResource(R.string.streak_start)
+                },
+                style = Typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold),
+                color = colors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (state.doneToday) {
+                    stringResource(R.string.streak_done_today)
+                } else {
+                    stringResource(R.string.streak_today_progress, "%d:%02d".format(shownSec / 60, shownSec % 60))
+                },
+                style = Typography.bodySmall.copy(fontSize = 12.sp),
+                color = colors.textMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(colors.textMuted.copy(alpha = 0.2f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(flameColor)
+                )
+            }
+        }
+        if (state.best > 0) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.streak_best, state.best),
+                style = Typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = colors.textMuted
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeShelvesColumn(
@@ -686,6 +775,9 @@ private fun HomeShelvesColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp)
     ) {
+        item(key = "home_streak_card") {
+            StreakCard()
+        }
         sections.forEachIndexed { idx, section ->
             if (section.tracks.isEmpty()) return@forEachIndexed
             val layoutType = resolveEffectiveLayout(section, idx)

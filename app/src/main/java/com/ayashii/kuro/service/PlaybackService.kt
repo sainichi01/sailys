@@ -565,6 +565,24 @@ class PlaybackService : MediaSessionService() {
 
         player = forwardingPlayer
 
+        val streakManager = com.ayashii.kuro.data.streak.StreakManager.get(applicationContext)
+        serviceScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1000L)
+                try {
+                    if (exoPlayer.isPlaying) {
+                        val dur = exoPlayer.duration
+                        streakManager.tick(
+                            exoPlayer.currentMediaItem?.mediaId.orEmpty(),
+                            1000L,
+                            if (dur > 0L) dur else 0L
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_EXPAND_PLAYER, true)

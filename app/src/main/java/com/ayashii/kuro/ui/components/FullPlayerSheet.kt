@@ -100,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -485,6 +486,9 @@ fun FullPlayerSheet(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
+                val vinylActive = vinylOn && !(topSwitchMode == 1 && sanitizedLyricsData != null && sanitizedLyricsData.lines.isNotEmpty())
+                val coverShape = if (vinylActive) CircleShape else RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -498,9 +502,9 @@ fun FullPlayerSheet(
                             .graphicsLayer {
                                 translationX = animatedArtworkX * 0.55f
                             }
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(coverShape)
                             .background(colors.card)
-                            .border(1.dp, colors.border.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.border.copy(alpha = 0.5f), coverShape)
                             .let { mod ->
                                 val latestIsFav by rememberUpdatedState(track.isFavorite)
                                 val latestOnFav by rememberUpdatedState(onFavoriteClick)
@@ -549,6 +553,8 @@ fun FullPlayerSheet(
                                 onToggleTranslation = { showTranslationInPreview = !showTranslationInPreview },
                                 onExpandFull = { showFullScreenLyrics = true }
                             )
+                        } else if (vinylActive) {
+                            VinylDisc(track = track, isPlaying = isPlaying)
                         } else {
                             AnimatedContent(
                                 targetState = track,
@@ -1136,6 +1142,91 @@ private fun YtmActionPill(
             softWrap = false
         )
     }
+}
+
+@Composable
+private fun VinylDisc(track: Track, isPlaying: Boolean) {
+    val angle = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            angle.floatValue = (angle.floatValue + (now - last) / 1_000_000_000f * 36f) % 360f
+            last = now
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = angle.floatValue }
+                .vinylGrooves(),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = track,
+                contentKey = { "${it.id}_${it.thumbnailUrl}" },
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                modifier = Modifier.fillMaxSize(0.62f),
+                label = "vinyl_artwork"
+            ) { animatedTrack ->
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(animatedTrack.thumbnailUrlForDisplay(512))
+                        .crossfade(200)
+                        .build(),
+                    contentDescription = animatedTrack.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.07f)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0B0B0D))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .vinylSheen()
+        )
+    }
+}
+
+private fun Modifier.vinylGrooves(): Modifier = this.drawBehind {
+    val r = size.minDimension / 2f
+    drawCircle(color = Color(0xFF0C0C0E), radius = r)
+    var ring = r * 0.97f
+    while (ring > r * 0.66f) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.06f),
+            radius = ring,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f)
+        )
+        ring -= r * 0.03f
+    }
+}
+
+private fun Modifier.vinylSheen(): Modifier = this.drawBehind {
+    drawCircle(
+        brush = Brush.sweepGradient(
+            listOf(
+                Color.Transparent,
+                Color.White.copy(alpha = 0.10f),
+                Color.Transparent,
+                Color.Transparent,
+                Color.White.copy(alpha = 0.10f),
+                Color.Transparent
+            )
+        ),
+        radius = size.minDimension / 2f
+    )
 }
 
 @Composable
