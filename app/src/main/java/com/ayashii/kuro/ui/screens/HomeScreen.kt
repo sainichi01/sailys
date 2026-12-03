@@ -676,84 +676,116 @@ private fun StreakCard() {
     val manager = remember { com.ayashii.kuro.data.streak.StreakManager.get(context) }
     val state by manager.state.collectAsState()
     LaunchedEffect(Unit) { manager.refresh() }
+    var showStyles by remember { mutableStateOf(false) }
 
-    val flame = Color(0xFFFF7A1A)
-    val flameColor = if (state.doneToday) flame else colors.textMuted
     val goalMs = com.ayashii.kuro.data.streak.StreakManager.GOAL_MS
     val progress = if (state.doneToday) 1f else (state.todayMs.toFloat() / goalMs.toFloat()).coerceIn(0f, 1f)
     val shownSec = (state.todayMs.coerceAtMost(goalMs) / 1000L).toInt()
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(28.dp)
+    val lit = state.current > 0
+    val style = com.ayashii.kuro.ui.components.flameStyleFor(state.current)
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(shape)
             .background(colors.card)
-            .border(1.dp, colors.border.copy(alpha = 0.5f), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .drawBehind {
+                if (lit) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                style.glow.copy(alpha = 0.30f),
+                                style.glow.copy(alpha = 0.10f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.height * 0.75f, size.height * 0.6f),
+                            radius = size.height * 1.3f
+                        )
+                    )
+                }
+            }
+            .border(1.dp, colors.border.copy(alpha = 0.4f), shape)
+            .clickable { showStyles = true }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(flameColor.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.LocalFireDepartment,
-                contentDescription = null,
-                tint = flameColor,
-                modifier = Modifier.size(28.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.ayashii.kuro.ui.components.StreakFlame(
+                style = style,
+                active = lit,
+                modifier = Modifier.size(96.dp)
             )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (state.current > 0) {
-                    stringResource(R.string.streak_days_label, state.current)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                if (lit) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = state.current.toString(),
+                            style = Typography.headlineMedium.copy(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.streak_days_unit),
+                            style = Typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
                 } else {
-                    stringResource(R.string.streak_start)
-                },
-                style = Typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold),
-                color = colors.textPrimary
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = if (state.doneToday) {
-                    stringResource(R.string.streak_done_today)
-                } else {
-                    stringResource(R.string.streak_today_progress, "%d:%02d".format(shownSec / 60, shownSec % 60))
-                },
-                style = Typography.bodySmall.copy(fontSize = 12.sp),
-                color = colors.textMuted
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(colors.textMuted.copy(alpha = 0.2f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(flameColor)
+                    Text(
+                        text = stringResource(R.string.streak_start),
+                        style = Typography.titleMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary
+                    )
+                }
+                Text(
+                    text = stringResource(style.nameRes),
+                    style = Typography.bodyMedium.copy(fontSize = 18.sp),
+                    color = colors.textMuted
                 )
+                if (!state.doneToday) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.textMuted.copy(alpha = 0.2f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(style.glow)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.streak_today_progress, "%d:%02d".format(shownSec / 60, shownSec % 60)),
+                        style = Typography.bodySmall.copy(fontSize = 11.sp),
+                        color = colors.textMuted
+                    )
+                }
+            }
+            if (state.best > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.streak_best, state.best),
+                    style = Typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textMuted
+                )
+                Spacer(modifier = Modifier.width(6.dp))
             }
         }
-        if (state.best > 0) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.streak_best, state.best),
-                style = Typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textMuted
-            )
-        }
+    }
+    if (showStyles) {
+        com.ayashii.kuro.ui.components.StreakStylesSheet(
+            currentDays = state.current,
+            onDismiss = { showStyles = false }
+        )
     }
 }
 
