@@ -24,14 +24,14 @@ class LyricsRepository(private val context: Context) {
     private val negativeCache = LruCache<String, Long>(200)
     private val NEGATIVE_CACHE_TTL = 7 * 24 * 60 * 60 * 1000L
     private val appContext = context.applicationContext
-    private val diskCacheDir = File(appContext.cacheDir, "lyrics_cache_v10").apply {
+    private val diskCacheDir = File(appContext.cacheDir, "lyrics_cache_v11").apply {
         mkdirs()
     }
 
     init {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             try {
-                for (v in 4..9) {
+                for (v in 4..10) {
                     val oldCache = File(appContext.cacheDir, "lyrics_cache_v$v")
                     if (oldCache.exists()) oldCache.deleteRecursively()
                 }
@@ -137,8 +137,20 @@ class LyricsRepository(private val context: Context) {
         val cleanTitle = cleanSearchTerm(title)
         val cleanArtist = cleanSearchTerm(artist)
 
-        val liriqoResult = fetchFromLiriqo(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+        val betterResult = fetchFromBetterLyrics(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
         var lyrics: LyricsData? = null
+        if (betterResult is LyricsFetchResult.Success) {
+            val betterLines = LrcParser.sanitizeLines(betterResult.data.lines)
+            if (isValidLyricsLines(betterLines)) {
+                lyrics = betterResult.data.copy(lines = betterLines, source = "BetterLyrics")
+            }
+        }
+
+        val liriqoResult: LyricsFetchResult = if (lyrics == null) {
+            fetchFromLiriqo(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+        } else {
+            LyricsFetchResult.Empty
+        }
 
         if (liriqoResult is LyricsFetchResult.Success) {
             val sanitizedLines = LrcParser.sanitizeLines(liriqoResult.data.lines)
@@ -196,7 +208,7 @@ class LyricsRepository(private val context: Context) {
             }
         } else {
             val liriqoVerifiedEmpty = liriqoResult is LyricsFetchResult.Empty || liriqoResult is LyricsFetchResult.Success
-            val hadNetworkError = liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error || simpResult is LyricsFetchResult.Error
+            val hadNetworkError = betterResult is LyricsFetchResult.Error || liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error || simpResult is LyricsFetchResult.Error
 
             if (!hadNetworkError && liriqoVerifiedEmpty) {
                 synchronized(negativeCache) { negativeCache.put(trackId, System.currentTimeMillis()) }
@@ -222,6 +234,7 @@ class LyricsRepository(private val context: Context) {
         val cleanTitle = cleanSearchTerm(title)
         val cleanArtist = cleanSearchTerm(artist)
         val result = when (source) {
+            "BetterLyrics" -> fetchFromBetterLyrics(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             "Liriqo" -> fetchFromLiriqo(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             "LrcLib" -> fetchFromLrcLib(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             "SimpMusic" -> fetchFromSimpMusic(trackId, title, artist, durationSeconds)
@@ -509,6 +522,66 @@ class LyricsRepository(private val context: Context) {
         }
     }
 
+    private fun parseWordsJson(arr: JSONArray?): List<LyricWord>? {
+        if (arr == null || arr.length() == 0) return null
+        val out = ArrayList<LyricWord>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(LyricWord(o.optLong("s"), o.optLong("e"), o.optString("t")))
+        }
+        return if (out.isEmpty()) null else out
+    }
+
+    private suspend fun fetchFromBetterLyrics(
+        trackId: String,
+        title: String,
+        artist: String,
+        cleanTitle: String,
+        cleanArtist: String,
+        durationSeconds: Long
+    ): LyricsFetchResult = withContext(Dispatchers.IO) {
+        val client = httpClient.newBuilder()
+            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        var sawError = false
+        val attempts = listOf(title to artist, cleanTitle to cleanArtist).distinct()
+        for ((t, a) in attempts) {
+            if (t.isBlank()) continue
+            val url = StringBuilder("https://lyrics-api.boidu.dev/getLyrics?s=")
+                .append(encode(t))
+                .append("&a=")
+                .append(encode(a))
+            if (durationSeconds > 0) url.append("&d=").append(durationSeconds)
+            try {
+                val request = Request.Builder()
+                    .url(url.toString())
+                    .header("User-Agent", "Sailys/1.0 (https://github.com/sainichi01/sailys)")
+                    .header("Accept", "application/json")
+                    .get()
+                    .build()
+                val (code, body) = client.newCall(request).execute().use { resp ->
+                    resp.code to resp.body?.string()
+                }
+                if (code == 200 && !body.isNullOrBlank()) {
+                    val ttml = JSONObject(body).optString("ttml")
+                    if (ttml.isNotBlank()) {
+                        val lines = BetterLyricsTtml.parse(ttml)
+                        if (lines.isNotEmpty() && isValidLyricsLines(lines)) {
+                            return@withContext LyricsFetchResult.Success(
+                                LyricsData(trackId, title, artist, lines, true, "BetterLyrics")
+                            )
+                        }
+                    }
+                } else if (code != 404 && code != 400) {
+                    sawError = true
+                }
+            } catch (_: Exception) {
+                sawError = true
+            }
+        }
+        if (sawError) LyricsFetchResult.Error else LyricsFetchResult.Empty
+    }
+
     fun isValidLyricsLines(lines: List<LyricLine>): Boolean {
         val sanitized = LrcParser.sanitizeLines(lines)
         if (sanitized.isEmpty()) return false
@@ -683,6 +756,18 @@ class LyricsRepository(private val context: Context) {
                     put("text", line.text)
                     if (line.translation != null) put("translation", line.translation)
                     if (line.endTimeMs != null) put("endTimeMs", line.endTimeMs)
+                    val lineWords = line.words
+                    if (lineWords != null && lineWords.isNotEmpty()) {
+                        val wordsArr = JSONArray()
+                        lineWords.forEach { w ->
+                            wordsArr.put(JSONObject().apply {
+                                put("s", w.startMs)
+                                put("e", w.endMs)
+                                put("t", w.text)
+                            })
+                        }
+                        put("words", wordsArr)
+                    }
                 }
                 linesArr.put(lineObj)
             }
@@ -707,7 +792,8 @@ class LyricsRepository(private val context: Context) {
                         timeMs = obj.getLong("timeMs"),
                         text = obj.getString("text"),
                         translation = if (obj.has("translation") && !obj.isNull("translation")) obj.optString("translation").takeIf { it.isNotBlank() } else null,
-                        endTimeMs = if (obj.has("endTimeMs") && !obj.isNull("endTimeMs")) obj.getLong("endTimeMs") else null
+                        endTimeMs = if (obj.has("endTimeMs") && !obj.isNull("endTimeMs")) obj.getLong("endTimeMs") else null,
+                        words = parseWordsJson(obj.optJSONArray("words"))
                     )
                 )
             }

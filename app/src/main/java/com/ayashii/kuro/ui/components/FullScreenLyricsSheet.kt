@@ -501,6 +501,7 @@ fun FullScreenLyricsSheet(
                                         startMs = line.timeMs,
                                         endMs = sanitizedLyrics.lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 4000L),
                                         positionReader = { viewModel.livePositionMs() },
+                                        words = line.words,
                                         sungColor = colors.textPrimary,
                                         restColor = colors.textPrimary.copy(alpha = 0.4f),
                                         fontWeight = FontWeight.ExtraBold

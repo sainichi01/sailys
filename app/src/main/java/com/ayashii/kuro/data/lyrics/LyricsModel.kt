@@ -1,10 +1,18 @@
 package com.ayashii.kuro.data.lyrics
 
+/** Satu kata dengan waktu mulai dan selesai; teks sudah termasuk spasi di belakangnya. */
+data class LyricWord(
+    val startMs: Long,
+    val endMs: Long,
+    val text: String
+)
+
 data class LyricLine(
     val timeMs: Long,
     val text: String,
     var translation: String? = null,
-    val endTimeMs: Long? = null
+    val endTimeMs: Long? = null,
+    val words: List<LyricWord>? = null
 )
 
 private val INTRO_TOKEN_REGEX = Regex("^[♪♫🎶\\s\\-\\.\\(\\)\\[\\]]*(?:instrumental|intro|music)?[♪♫🎶\\s\\-\\.\\(\\)\\[\\]]*$")

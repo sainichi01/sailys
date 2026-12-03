@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.ayashii.kuro.ui.theme.KuroAppTheme
 import com.ayashii.kuro.ui.theme.Typography
 
-val LYRICS_SOURCES = listOf("Liriqo", "LrcLib", "SimpMusic")
+val LYRICS_SOURCES = listOf("BetterLyrics", "Liriqo", "LrcLib", "SimpMusic")
 
 @Composable
 fun LyricsSourcePickerDialog(
