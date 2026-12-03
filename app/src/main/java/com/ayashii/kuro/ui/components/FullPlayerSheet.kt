@@ -486,8 +486,7 @@ fun FullPlayerSheet(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
-                val vinylActive = vinylOn && !(topSwitchMode == 1 && sanitizedLyricsData != null && sanitizedLyricsData.lines.isNotEmpty())
+                val vinylActive = false
                 val coverShape = if (vinylActive) CircleShape else RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
@@ -1145,7 +1144,12 @@ private fun YtmActionPill(
 }
 
 @Composable
-private fun VinylDisc(track: Track, isPlaying: Boolean) {
+internal fun VinylDisc(
+    track: Track,
+    isPlaying: Boolean,
+    coverFraction: Float = 0.62f,
+    holeFraction: Float = 0.07f
+) {
     val angle = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
@@ -1168,7 +1172,7 @@ private fun VinylDisc(track: Track, isPlaying: Boolean) {
                 targetState = track,
                 contentKey = { "${it.id}_${it.thumbnailUrl}" },
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                modifier = Modifier.fillMaxSize(0.62f),
+                modifier = Modifier.fillMaxSize(coverFraction),
                 label = "vinyl_artwork"
             ) { animatedTrack ->
                 AsyncImage(
@@ -1185,7 +1189,7 @@ private fun VinylDisc(track: Track, isPlaying: Boolean) {
             }
             Box(
                 modifier = Modifier
-                    .fillMaxSize(0.07f)
+                    .fillMaxSize(holeFraction)
                     .clip(CircleShape)
                     .background(Color(0xFF0B0B0D))
                     .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)

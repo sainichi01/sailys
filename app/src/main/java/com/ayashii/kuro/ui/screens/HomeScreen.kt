@@ -708,48 +708,57 @@ private fun StreakCard() {
             }
             .border(1.dp, colors.border.copy(alpha = 0.4f), shape)
             .clickable { showStyles = true }
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.ayashii.kuro.ui.components.StreakFlame(
                 style = style,
                 active = lit,
-                modifier = Modifier.size(96.dp)
+                modifier = Modifier.size(104.dp)
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
                 if (lit) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    Row {
                         Text(
                             text = state.current.toString(),
-                            style = Typography.headlineMedium.copy(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary
+                            style = Typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            modifier = Modifier.alignByBaseline()
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.streak_days_unit),
-                            style = Typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium),
+                            style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
                             color = colors.textPrimary,
-                            modifier = Modifier.padding(bottom = 6.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.alignByBaseline()
                         )
                     }
                 } else {
                     Text(
                         text = stringResource(R.string.streak_start),
-                        style = Typography.titleMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary
+                        style = Typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary,
+                        maxLines = 1
                     )
                 }
                 Text(
                     text = stringResource(style.nameRes),
-                    style = Typography.bodyMedium.copy(fontSize = 18.sp),
-                    color = colors.textMuted
+                    style = Typography.bodyMedium.copy(fontSize = 16.sp),
+                    color = colors.textMuted,
+                    maxLines = 1
                 )
                 if (!state.doneToday) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth(0.85f)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(colors.textMuted.copy(alpha = 0.2f))
@@ -762,28 +771,14 @@ private fun StreakCard() {
                                 .background(style.glow)
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.streak_today_progress, "%d:%02d".format(shownSec / 60, shownSec % 60)),
-                        style = Typography.bodySmall.copy(fontSize = 11.sp),
-                        color = colors.textMuted
-                    )
                 }
-            }
-            if (state.best > 0) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.streak_best, state.best),
-                    style = Typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textMuted
-                )
-                Spacer(modifier = Modifier.width(6.dp))
             }
         }
     }
     if (showStyles) {
         com.ayashii.kuro.ui.components.StreakStylesSheet(
             currentDays = state.current,
+            bestDays = state.best,
             onDismiss = { showStyles = false }
         )
     }

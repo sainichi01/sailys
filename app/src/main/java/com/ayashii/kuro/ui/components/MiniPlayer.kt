@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +83,7 @@ fun MiniPlayer(
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var lockedAxis by remember { mutableIntStateOf(0) }
     val interactionSource = remember { MutableInteractionSource() }
+    val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
 
     val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
@@ -205,10 +207,17 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(if (vinylOn) 50.dp else 44.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AnimatedContent(
+                if (vinylOn) {
+                    VinylDisc(
+                        track = track,
+                        isPlaying = isPlaying,
+                        coverFraction = 0.86f,
+                        holeFraction = 0.13f
+                    )
+                } else AnimatedContent(
                     targetState = track,
                     contentKey = { it.id },
                     transitionSpec = {

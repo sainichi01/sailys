@@ -87,14 +87,14 @@ val FlameStyles: List<FlameStyle> = listOf(
 fun flameStyleFor(days: Int): FlameStyle =
     FlameStyles.lastOrNull { days >= it.minDays } ?: FlameStyles.first()
 
-private fun basePath(k: Float): Path {
+private fun basePath(k: Float, tipDx: Float = 0f, rightDx: Float = 0f, leftDx: Float = 0f): Path {
     val p = Path()
-    p.moveTo(56f * k, 2f * k)
-    p.cubicTo(62f * k, 26f * k, 92f * k, 40f * k, 90f * k, 68f * k)
+    p.moveTo((56f + tipDx) * k, 2f * k)
+    p.cubicTo((62f + tipDx * 0.5f) * k, 26f * k, (92f + rightDx) * k, 40f * k, 90f * k, 68f * k)
     p.cubicTo(89f * k, 88f * k, 72f * k, 100f * k, 50f * k, 100f * k)
     p.cubicTo(28f * k, 100f * k, 10f * k, 88f * k, 10f * k, 66f * k)
-    p.cubicTo(10f * k, 50f * k, 30f * k, 40f * k, 42f * k, 30f * k)
-    p.cubicTo(48f * k, 22f * k, 52f * k, 12f * k, 56f * k, 2f * k)
+    p.cubicTo((10f + leftDx) * k, 50f * k, (30f + leftDx) * k, 40f * k, (42f + leftDx * 0.5f) * k, 30f * k)
+    p.cubicTo((48f + tipDx * 0.3f) * k, 22f * k, (52f + tipDx * 0.6f) * k, 12f * k, (56f + tipDx) * k, 2f * k)
     p.close()
     return p
 }
@@ -108,10 +108,10 @@ private val Spikes = listOf(
 )
 private val SpikeTier = intArrayOf(1, 2, 3, 5, 7)
 
-private fun spikePath(k: Float, v: FloatArray): Path {
+private fun spikePath(k: Float, v: FloatArray, dx: Float = 0f): Path {
     val p = Path()
     p.moveTo(v[0] * k, v[1] * k)
-    p.lineTo(v[2] * k, v[3] * k)
+    p.lineTo((v[2] + dx) * k, v[3] * k)
     p.lineTo(v[4] * k, v[5] * k)
     p.close()
     return p
@@ -137,6 +137,9 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
         val a = 0.5f + 0.5f * sin(2f * PI.toFloat() * time * 12f)
         val b = 0.5f + 0.5f * sin(2f * PI.toFloat() * time * 20f)
         val c = 0.5f + 0.5f * sin(2f * PI.toFloat() * time * 8f)
+        val w1 = sin(2f * PI.toFloat() * time * 12f)
+        val w2 = sin(2f * PI.toFloat() * time * 15f)
+        val w3 = sin(2f * PI.toFloat() * time * 9f)
         val part = (time * 5f) % 1f
         val rot = time * 2f * 2f * PI.toFloat()
 
@@ -166,9 +169,9 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
             )
         }
 
-        val sway = (a - 0.5f) * 6f
-        val sy = 0.95f + 0.09f * b
-        val sx = 1.03f - 0.05f * b
+        val sway = (a - 0.5f) * 4f
+        val sy = 0.97f + 0.06f * b
+        val sx = 1.02f - 0.03f * b
         val pivot = Offset(fl / 2f, fl)
 
         withTransform({
@@ -177,9 +180,12 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
             scale(sx, sy, pivot)
         }) {
             val brush = Brush.verticalGradient(listOf(oT, oB), startY = 0f, endY = fl)
-            drawPath(basePath(k), brush)
+            drawPath(basePath(k, 4f * w1, 3f * w2, 3f * w3), brush)
             for (i in Spikes.indices) {
-                if (style.tier >= SpikeTier[i]) drawPath(spikePath(k, Spikes[i]), brush)
+                if (style.tier >= SpikeTier[i]) {
+                    val dx = 3.5f * sin(2f * PI.toFloat() * time * (10f + i * 3f) + i)
+                    drawPath(spikePath(k, Spikes[i], dx), brush)
+                }
             }
         }
 
@@ -192,7 +198,7 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
             scale(1f, 0.93f + 0.12f * c, mp)
         }) {
             drawPath(
-                basePath(k * m),
+                basePath(k * m, -2.5f * w2, 2f * w3, -2f * w1),
                 Brush.verticalGradient(listOf(mT, mB), startY = 0f, endY = fl * m)
             )
         }
@@ -206,7 +212,7 @@ fun StreakFlame(style: FlameStyle, active: Boolean, modifier: Modifier = Modifie
             scale(1f, 0.88f + 0.2f * b, np)
         }) {
             drawPath(
-                basePath(k * n),
+                basePath(k * n, 2f * w3, 1.5f * w1, 0f),
                 Brush.verticalGradient(listOf(cT, cB), startY = 0f, endY = fl * n)
             )
         }
@@ -252,7 +258,7 @@ fun flameLevelName(style: FlameStyle): String = stringResource(style.nameRes)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StreakStylesSheet(currentDays: Int, onDismiss: () -> Unit) {
+fun StreakStylesSheet(currentDays: Int, bestDays: Int = 0, onDismiss: () -> Unit) {
     val colors = KuroAppTheme.colors
     val here = flameStyleFor(currentDays)
     ModalBottomSheet(
@@ -287,6 +293,14 @@ fun StreakStylesSheet(currentDays: Int, onDismiss: () -> Unit) {
                 style = Typography.bodyLarge,
                 color = colors.textMuted
             )
+            if (bestDays > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.streak_best, bestDays),
+                    style = Typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
+            }
             Spacer(Modifier.height(16.dp))
             FlameStyles.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
