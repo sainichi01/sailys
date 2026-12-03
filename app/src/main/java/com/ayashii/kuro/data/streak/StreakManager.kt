@@ -11,7 +11,8 @@ data class StreakState(
     val current: Int,
     val best: Int,
     val doneToday: Boolean,
-    val todayMs: Long
+    val todayMs: Long,
+    val totalMs: Long
 )
 
 class StreakManager private constructor(context: Context) {
@@ -23,6 +24,7 @@ class StreakManager private constructor(context: Context) {
     private var best = prefs.getInt(KEY_BEST, 0)
     private var todayDay = prefs.getLong(KEY_TODAY_DAY, -1L)
     private var todayMs = prefs.getLong(KEY_TODAY_MS, 0L)
+    private var totalMs = prefs.getLong(KEY_TOTAL_MS, 0L)
 
     private var trackId: String? = null
     private var trackMs = 0L
@@ -40,7 +42,8 @@ class StreakManager private constructor(context: Context) {
             current = if (alive) streak else 0,
             best = best,
             doneToday = lastDay == today,
-            todayMs = if (todayDay == today) todayMs else 0L
+            todayMs = if (todayDay == today) todayMs else 0L,
+            totalMs = totalMs
         )
     }
 
@@ -57,6 +60,7 @@ class StreakManager private constructor(context: Context) {
             todayMs = 0L
         }
         todayMs += deltaMs
+        totalMs += deltaMs
         if (id != trackId) {
             trackId = id
             trackMs = 0L
@@ -83,6 +87,7 @@ class StreakManager private constructor(context: Context) {
                 .putInt(KEY_BEST, best)
                 .putLong(KEY_TODAY_DAY, todayDay)
                 .putLong(KEY_TODAY_MS, todayMs)
+                .putLong(KEY_TOTAL_MS, totalMs)
                 .apply()
         }
         val next = compute()
@@ -98,6 +103,7 @@ class StreakManager private constructor(context: Context) {
         private const val KEY_BEST = "best"
         private const val KEY_TODAY_DAY = "today_day"
         private const val KEY_TODAY_MS = "today_ms"
+        private const val KEY_TOTAL_MS = "total_ms"
 
         @Volatile
         private var instance: StreakManager? = null

@@ -58,7 +58,7 @@ import kotlin.math.sin
 
 /** Satu gaya api. [tier] menentukan jumlah lidah api dan percikan. */
 class FlameStyle(
-    val minDays: Int,
+    val minHours: Int,
     val nameRes: Int,
     val tier: Int,
     val outerTop: Color,
@@ -84,8 +84,8 @@ val FlameStyles: List<FlameStyle> = listOf(
     FlameStyle(1000, R.string.streak_level_9, 8, Color(0xFFFF3DBA), Color(0xFF3D6BFF), Color(0xFF6A8BFF), Color(0xFF2EC8E6), Color(0xFFE8FFF8), Color(0xFF7FF0E0), Color(0xFF3DC8FF), Color(0xFF7FE8FF), true)
 )
 
-fun flameStyleFor(days: Int): FlameStyle =
-    FlameStyles.lastOrNull { days >= it.minDays } ?: FlameStyles.first()
+fun flameStyleFor(hours: Int): FlameStyle =
+    FlameStyles.lastOrNull { hours >= it.minHours } ?: FlameStyles.first()
 
 private fun basePath(k: Float, tipDx: Float = 0f, rightDx: Float = 0f, leftDx: Float = 0f): Path {
     val p = Path()
@@ -266,9 +266,9 @@ fun flameLevelName(style: FlameStyle): String = stringResource(style.nameRes)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StreakStylesSheet(currentDays: Int, bestDays: Int = 0, onDismiss: () -> Unit) {
+fun StreakStylesSheet(currentHours: Int, totalMs: Long = 0L, bestDays: Int = 0, onDismiss: () -> Unit) {
     val colors = KuroAppTheme.colors
-    val here = flameStyleFor(currentDays)
+    val here = flameStyleFor(currentHours)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.background,
@@ -301,6 +301,18 @@ fun StreakStylesSheet(currentDays: Int, bestDays: Int = 0, onDismiss: () -> Unit
                 style = Typography.bodyLarge,
                 color = colors.textMuted
             )
+            if (totalMs > 0L) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(
+                        R.string.streak_total,
+                        (totalMs / 3_600_000L).toInt(),
+                        ((totalMs / 60_000L) % 60L).toInt()
+                    ),
+                    style = Typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
+            }
             if (bestDays > 0) {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -316,8 +328,8 @@ fun StreakStylesSheet(currentDays: Int, bestDays: Int = 0, onDismiss: () -> Unit
                         StyleTile(
                             st = st,
                             isHere = st === here,
-                            unlocked = currentDays >= st.minDays,
-                            daysLeft = st.minDays - currentDays,
+                            unlocked = currentHours >= st.minHours,
+                            hoursLeft = st.minHours - currentHours,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -335,7 +347,7 @@ private fun StyleTile(
     st: FlameStyle,
     isHere: Boolean,
     unlocked: Boolean,
-    daysLeft: Int,
+    hoursLeft: Int,
     modifier: Modifier
 ) {
     val colors = KuroAppTheme.colors
@@ -370,7 +382,7 @@ private fun StyleTile(
             textAlign = TextAlign.Center
         )
         Text(
-            text = stringResource(R.string.streak_day_count, st.minDays),
+            text = stringResource(R.string.streak_day_count, st.minHours),
             style = Typography.titleMedium.copy(fontSize = 17.sp),
             color = colors.textMuted
         )
@@ -387,7 +399,7 @@ private fun StyleTile(
                 text = when {
                     isHere -> stringResource(R.string.streak_here)
                     unlocked -> stringResource(R.string.streak_unlocked)
-                    else -> stringResource(R.string.streak_left, daysLeft)
+                    else -> stringResource(R.string.streak_left, hoursLeft)
                 },
                 style = Typography.bodyMedium.copy(
                     fontWeight = if (isHere) FontWeight.Bold else FontWeight.Normal

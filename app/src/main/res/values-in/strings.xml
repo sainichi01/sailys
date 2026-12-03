@@ -290,11 +290,12 @@ Untukmu</string>
     <string name="streak_level_8">Legenda</string>
     <string name="streak_level_9">Abadi</string>
     <string name="streak_styles_title">Gaya api</string>
-    <string name="streak_styles_desc">Makin lama streak-mu, makin panas apinya. Ini semua tampilannya sampai 1000 hari.</string>
-    <string name="streak_day_count">%1$d hari</string>
+    <string name="streak_styles_desc">Makin lama kamu mendengarkan, makin panas apinya. Ini semua tampilannya sampai 1000 jam.</string>
+    <string name="streak_day_count">%1$d jam</string>
     <string name="streak_unlocked">Terbuka</string>
     <string name="streak_here">Kamu di sini</string>
-    <string name="streak_left">Tinggal %1$d lagi</string>
+    <string name="streak_total">Total mendengarkan: %1$d jam %2$d menit</string>
+    <string name="streak_left">Tinggal %1$d jam lagi</string>
     <string name="settings_section_display">TAMPILAN</string>
     <string name="settings_vinyl_title">Cover piringan hitam</string>
     <string name="settings_vinyl_desc">Cover bulat yang berputar saat lagu diputar</string>

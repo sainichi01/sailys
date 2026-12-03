@@ -1355,13 +1355,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         loadMoreJob = viewModelScope.launch {
             _isLoadingMoreSearch.value = true
             try {
-                val more = repository.searchMoreTracks(q, f)
-                if (q == lastSearchQuery && f == lastSearchFilter) {
+                var attempts = 0
+                while (attempts < 5) {
+                    attempts++
+                    val more = repository.searchMoreTracks(q, f)
+                    if (q != lastSearchQuery || f != lastSearchFilter) break
                     val existing = _searchResults.value
                     val seen = existing.mapTo(HashSet()) { it.id }
                     val fresh = more.filter { seen.add(it.id) }
                     if (fresh.isNotEmpty()) _searchResults.value = existing + fresh
-                    _searchHasMore.value = repository.hasMoreSearch(q, f)
+                    val hasMore = repository.hasMoreSearch(q, f)
+                    _searchHasMore.value = hasMore
+                    if (fresh.isNotEmpty() || !hasMore) break
                 }
             } finally {
                 _isLoadingMoreSearch.value = false

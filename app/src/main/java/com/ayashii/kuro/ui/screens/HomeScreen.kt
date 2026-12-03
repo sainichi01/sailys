@@ -683,7 +683,8 @@ private fun StreakCard() {
     val shownSec = (state.todayMs.coerceAtMost(goalMs) / 1000L).toInt()
     val shape = RoundedCornerShape(28.dp)
     val lit = state.current > 0
-    val style = com.ayashii.kuro.ui.components.flameStyleFor(state.current)
+    val totalHours = (state.totalMs / 3_600_000L).toInt()
+    val style = com.ayashii.kuro.ui.components.flameStyleFor(totalHours)
 
     Box(
         modifier = Modifier
@@ -777,7 +778,8 @@ private fun StreakCard() {
     }
     if (showStyles) {
         com.ayashii.kuro.ui.components.StreakStylesSheet(
-            currentDays = state.current,
+            currentHours = totalHours,
+            totalMs = state.totalMs,
             bestDays = state.best,
             onDismiss = { showStyles = false }
         )

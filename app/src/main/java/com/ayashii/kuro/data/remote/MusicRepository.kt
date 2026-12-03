@@ -327,6 +327,13 @@ class MusicRepository {
 
     private val searchTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    private class WebSearchState(
+        val extractor: org.schabi.newpipe.extractor.search.SearchExtractor,
+        var next: org.schabi.newpipe.extractor.Page?
+    )
+
+    private val webSearch = java.util.concurrent.ConcurrentHashMap<String, WebSearchState>()
+
     private fun searchTokenKey(query: String, params: String?): String =
         query.trim().lowercase() + "|" + (params ?: "")
 
@@ -372,7 +379,9 @@ class MusicRepository {
     }
 
     fun hasMoreSearch(query: String, filterType: String): Boolean =
-        searchParamsFor(filterType).any { searchTokens.containsKey(searchTokenKey(query, it)) }
+        searchParamsFor(filterType).any { searchTokens.containsKey(searchTokenKey(query, it)) } ||
+            ((filterType == "All" || filterType == "Videos") &&
+                webSearch[searchTokenKey(query, "web")]?.next != null)
 
     suspend fun searchMoreTracks(query: String, filterType: String): List<Track> = withContext(Dispatchers.IO) {
         for (params in searchParamsFor(filterType)) {
@@ -381,6 +390,20 @@ class MusicRepository {
             val (tracks, next) = fetchSearchContinuation(token)
             if (next != null && next != token) searchTokens[key] = next else searchTokens.remove(key)
             if (tracks.isNotEmpty()) return@withContext tracks
+        }
+        if (filterType == "All" || filterType == "Videos") {
+            val st = webSearch[searchTokenKey(query, "web")]
+            val pg = st?.next
+            if (st != null && pg != null) {
+                try {
+                    val p = st.extractor.getPage(pg)
+                    st.next = p.nextPage
+                    return@withContext webItemsToTracks(p.items)
+                } catch (e: Exception) {
+                    st.next = null
+                    Log.e("MusicRepository", "Web search next page failed: ${e.message}")
+                }
+            }
         }
         emptyList()
     }
@@ -405,24 +428,43 @@ class MusicRepository {
                 })
             }
             val enc = java.net.URLEncoder.encode(token, "UTF-8")
-            val reqBuilder = okhttp3.Request.Builder()
-                .url("$origin/youtubei/v1/search?ctoken=$enc&continuation=$enc&type=next&prettyPrint=false")
-                .header("Content-Type", "application/json")
-                .header("User-Agent", YTM_USER_AGENT)
-                .header("Origin", origin)
-                .header("Referer", "$origin/")
-                .header("X-Origin", origin)
-                .header("X-YouTube-Client-Name", "67")
-                .header("X-YouTube-Client-Version", YTM_CLIENT_VERSION)
-            if (!visitorData.isNullOrBlank()) {
-                reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+            val urls = listOf(
+                "$origin/youtubei/v1/search?ctoken=$enc&continuation=$enc&type=next&prettyPrint=false",
+                "$origin/youtubei/v1/search?ctoken=$token&continuation=$token&prettyPrint=false",
+                "$origin/youtubei/v1/search?ctoken=$enc&continuation=$enc&prettyPrint=false"
+            ).distinct()
+            var jsonStr: String? = null
+            for (u in urls) {
+                val reqBuilder = okhttp3.Request.Builder()
+                    .url(u)
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", YTM_USER_AGENT)
+                    .header("Origin", origin)
+                    .header("Referer", "$origin/")
+                    .header("X-Origin", origin)
+                    .header("X-YouTube-Client-Name", "67")
+                    .header("X-YouTube-Client-Version", YTM_CLIENT_VERSION)
+                if (!visitorData.isNullOrBlank()) {
+                    reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+                }
+                auth.applyAuthToRequest(reqBuilder, payload, origin)
+                reqBuilder.post(payload.toString().toRequestBody("application/json".toMediaType()))
+                val body = try {
+                    HttpClientProvider.client.newCall(reqBuilder.build()).execute().use { resp ->
+                        if (resp.isSuccessful) resp.body?.string() else {
+                            Log.e("MusicRepository", "Search continuation HTTP " + resp.code)
+                            null
+                        }
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+                if (body != null && (body.contains("continuationContents") || body.contains("onResponseReceivedActions"))) {
+                    jsonStr = body
+                    break
+                }
             }
-            auth.applyAuthToRequest(reqBuilder, payload, origin)
-            reqBuilder.post(payload.toString().toRequestBody("application/json".toMediaType()))
-
-            val jsonStr = HttpClientProvider.client.newCall(reqBuilder.build()).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
-            } ?: return Pair(emptyList(), null)
+            if (jsonStr == null) return Pair(emptyList(), null)
 
             val root = org.json.JSONObject(jsonStr)
             var shelf: org.json.JSONObject? = root.optJSONObject("continuationContents")
@@ -543,7 +585,16 @@ class MusicRepository {
             )
             searchExtractor.fetchPage()
             val page = searchExtractor.initialPage
-            page.items
+            webSearch[searchTokenKey(query, "web")] = WebSearchState(searchExtractor, page.nextPage)
+            webItemsToTracks(page.items)
+        } catch (e: Exception) {
+            Log.e("MusicRepository", "NewPipe search failed: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun webItemsToTracks(items: List<org.schabi.newpipe.extractor.InfoItem>): List<Track> =
+        items
                 .filterIsInstance<StreamInfoItem>()
                 .mapNotNull { item ->
                     val vid = item.url.substringAfter("v=").substringBefore("&").trim()
@@ -561,11 +612,6 @@ class MusicRepository {
                         durationSeconds = item.duration.coerceAtLeast(0L)
                     )
                 }
-        } catch (e: Exception) {
-            Log.e("MusicRepository", "NewPipe search failed: ${e.message}")
-            emptyList()
-        }
-    }
 
     private fun searchYouTubeMusicByParams(query: String, params: String?): List<Track> {
         return try {
