@@ -1,0 +1,63 @@
+name: Update
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Terapkan
+        run: |
+          mkdir -p /tmp/upd
+          cat <<'B64' | base64 -d > /tmp/upd/apply.py
+          aW1wb3J0IG9zLCBzeXMKUk9PVCA9IHN5cy5hcmd2WzFdIGlmIGxlbihzeXMuYXJndikgPiAxIGVsc2UgIi4iCmRlZiByZChwKToK
+          ICAgIHdpdGggb3Blbihvcy5wYXRoLmpvaW4oUk9PVCwgcCksIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGY6IHJldHVybiBmLnJlYWQo
+          KQpkZWYgd3IocCwgcyk6CiAgICB3aXRoIG9wZW4ob3MucGF0aC5qb2luKFJPT1QsIHApLCAidyIsIGVuY29kaW5nPSJ1dGYtOCIs
+          IG5ld2xpbmU9IlxuIikgYXMgZjogZi53cml0ZShzKQpkZWYgZ2FnYWwobSk6CiAgICBwcmludCgiR0FHQUw6ICIgKyBtKTsgc3lz
+          LmV4aXQoMSkKZGVmIG9uY2Uocywgb2xkLCBuZXcsIGxhYmVsKToKICAgIGlmIHMuY291bnQob2xkKSAhPSAxOiBnYWdhbChsYWJl
+          bCArICIgdGlkYWsgY29jb2siKQogICAgcmV0dXJuIHMucmVwbGFjZShvbGQsIG5ldykKCkMgPSAiYXBwL3NyYy9tYWluL2phdmEv
+          Y29tL2F5YXNoaWkva3Vyby8iCk1QID0gQyArICJ1aS9jb21wb25lbnRzL01pbmlQbGF5ZXIua3QiCm0gPSByZChNUCkKaWYgIm1p
+          bmlfdGludCIgbm90IGluIG06CiAgICBtID0gb25jZShtLCAiICAgIHZhbCBzb2xpZENvbnRhaW5lckNvbG9yID0gaWYgKGNvbG9y
+          cy5pc0RhcmspIENvbG9yKDB4RkYxNDE0MTQpIGVsc2UgQ29sb3IoMHhGRkY2RjZGNilcbiIsCiAgICAgICAgICAgICAiICAgIHZh
+          bCBzb2xpZENvbnRhaW5lckNvbG9yID0gaWYgKGNvbG9ycy5pc0RhcmspIENvbG9yKDB4RkYxNDE0MTQpIGVsc2UgQ29sb3IoMHhG
+          RkY2RjZGNilcbiIKICAgICAgICAgICAgICIgICAgdmFsIGRvbWluYW50UmF3ID0gcmVtZW1iZXJEeW5hbWljRG9taW5hbnRDb2xv
+          cih0cmFjay50aHVtYm5haWxVcmxGb3JEaXNwbGF5KDE2MCksIGNvbG9ycy5jYXJkKVxuIgogICAgICAgICAgICAgIiAgICB2YWwg
+          ZG9taW5hbnQgYnkgYW5pbWF0ZUNvbG9yQXNTdGF0ZShcbiIKICAgICAgICAgICAgICIgICAgICAgIHRhcmdldFZhbHVlID0gZG9t
+          aW5hbnRSYXcsXG4iCiAgICAgICAgICAgICAiICAgICAgICBhbmltYXRpb25TcGVjID0gdHdlZW4oNjAwKSxcbiIKICAgICAgICAg
+          ICAgICIgICAgICAgIGxhYmVsID0gXCJtaW5pX3RpbnRcIlxuIgogICAgICAgICAgICAgIiAgICApXG4iCiAgICAgICAgICAgICAi
+          ICAgIHZhbCB0aW50QnJ1c2ggPSBCcnVzaC5ob3Jpem9udGFsR3JhZGllbnQoXG4iCiAgICAgICAgICAgICAiICAgICAgICAwZiB0
+          byBkb21pbmFudC5jb3B5KGFscGhhID0gMC4zMGYpLFxuIgogICAgICAgICAgICAgIiAgICAgICAgMWYgdG8gZG9taW5hbnQuY29w
+          eShhbHBoYSA9IDAuMDdmKVxuIgogICAgICAgICAgICAgIiAgICApXG4iLCAic29saWRDb250YWluZXJDb2xvciIpCiAgICBtID0g
+          b25jZShtLCAiICAgICAgICAgICAgLnNoYWRvdyg2LmRwLCBSb3VuZGVkQ29ybmVyU2hhcGUoMjguZHApLCBjbGlwID0gZmFsc2Up
+          XG4iCiAgICAgICAgICAgICAgICAiICAgICAgICAgICAgLmNsaXAoUm91bmRlZENvcm5lclNoYXBlKDI4LmRwKSlcbiIKICAgICAg
+          ICAgICAgICAgICIgICAgICAgICAgICAuYmFja2dyb3VuZChzb2xpZENvbnRhaW5lckNvbG9yKVxuIgogICAgICAgICAgICAgICAg
+          IiAgICAgICAgICAgIC5ib3JkZXIoMS5kcCwgY29sb3JzLmJvcmRlci5jb3B5KGFscGhhID0gMC41ZiksIFJvdW5kZWRDb3JuZXJT
+          aGFwZSgyOC5kcCkpXG4iLAogICAgICAgICAgICAgIiAgICAgICAgICAgIC5jbGlwKFJvdW5kZWRDb3JuZXJTaGFwZSgyOC5kcCkp
+          XG4iCiAgICAgICAgICAgICAiICAgICAgICAgICAgLmJhY2tncm91bmQoY29sb3JzLmNhcmQpXG4iCiAgICAgICAgICAgICAiICAg
+          ICAgICAgICAgLmJhY2tncm91bmQodGludEJydXNoKVxuIgogICAgICAgICAgICAgIiAgICAgICAgICAgIC5ib3JkZXIoMS5kcCwg
+          Y29sb3JzLmJvcmRlci5jb3B5KGFscGhhID0gMC40ZiksIFJvdW5kZWRDb3JuZXJTaGFwZSgyOC5kcCkpXG4iLCAia2FydHUiKQog
+          ICAgaW1wcyA9ICIiCiAgICBpZiAiaW1wb3J0IGFuZHJvaWR4LmNvbXBvc2UuYW5pbWF0aW9uLmFuaW1hdGVDb2xvckFzU3RhdGVc
+          biIgbm90IGluIG06CiAgICAgICAgaW1wcyArPSAiaW1wb3J0IGFuZHJvaWR4LmNvbXBvc2UuYW5pbWF0aW9uLmFuaW1hdGVDb2xv
+          ckFzU3RhdGVcbiIKICAgIGlmICJpbXBvcnQgYW5kcm9pZHguY29tcG9zZS51aS5ncmFwaGljcy5CcnVzaFxuIiBub3QgaW4gbToK
+          ICAgICAgICBpbXBzICs9ICJpbXBvcnQgYW5kcm9pZHguY29tcG9zZS51aS5ncmFwaGljcy5CcnVzaFxuIgogICAgaWYgImltcG9y
+          dCBjb20uYXlhc2hpaS5rdXJvLnVpLnRoZW1lLnJlbWVtYmVyRHluYW1pY0RvbWluYW50Q29sb3JcbiIgbm90IGluIG06CiAgICAg
+          ICAgaW1wcyArPSAiaW1wb3J0IGNvbS5heWFzaGlpLmt1cm8udWkudGhlbWUucmVtZW1iZXJEeW5hbWljRG9taW5hbnRDb2xvclxu
+          IgogICAgbSA9IG9uY2UobSwgImltcG9ydCBrb3RsaW4ubWF0aC5hYnNcbiIsIGltcHMgKyAiaW1wb3J0IGtvdGxpbi5tYXRoLmFi
+          c1xuIiwgImltcG9ydCBhYnMiKQogICAgd3IoTVAsIG0pCgpHID0gImFwcC9idWlsZC5ncmFkbGUua3RzIgpnID0gcmQoRykKaWYg
+          J3ZlcnNpb25OYW1lID0gIjEuMC4yMyInIGluIGc6CiAgICBnID0gb25jZShnLCAidmVyc2lvbkNvZGUgPSAyNCIsICJ2ZXJzaW9u
+          Q29kZSA9IDI1IiwgInZlcnNpb25Db2RlIikKICAgIGcgPSBnLnJlcGxhY2UoJ3ZlcnNpb25OYW1lID0gIjEuMC4yMyInLCAndmVy
+          c2lvbk5hbWUgPSAiMS4wLjI0IicpCiAgICB3cihHLCBnKQplbGlmICd2ZXJzaW9uTmFtZSA9ICIxLjAuMjQiJyBub3QgaW4gZzoK
+          ICAgIGdhZ2FsKCJ2ZXJzaSBkaSBidWlsZC5ncmFkbGUua3RzIGJ1a2FuIDEuMC4yMy8xLjAuMjQiKQpwcmludCgiT0s6IHYxLjAu
+          MjQgdGVycGFzYW5nIikK
+          B64
+          python3 /tmp/upd/apply.py .
+      - name: Simpan
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "tidak ada perubahan"; exit 0; fi
+          git commit -m "Update"
+          git push
