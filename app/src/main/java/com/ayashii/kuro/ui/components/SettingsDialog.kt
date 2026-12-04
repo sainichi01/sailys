@@ -130,14 +130,12 @@ fun SettingsDialog(
 
     val calculatingLabel = stringResource(R.string.common_calculating)
     var cacheSize by remember { mutableStateOf(calculatingLabel) }
-    var isCheckingUpdate by remember { mutableStateOf(false) }
-    var updateStatusMessage by remember { mutableStateOf<String?>(null) }
-    var foundUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
 
     var showAudioQualityPicker by remember { mutableStateOf(false) }
     var showDownloadQualityPicker by remember { mutableStateOf(false) }
     var showAppLangPicker by remember { mutableStateOf(false) }
     var showLyricsLangPicker by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
 
@@ -471,72 +469,9 @@ fun SettingsDialog(
                     SettingsGroupCard {
                         SettingsActionRow(
                             icon = Icons.Outlined.Info,
-                            title = stringResource(R.string.settings_update),
-                            subtitle = updateStatusMessage ?: "v${BuildConfig.VERSION_NAME}",
-                            onClick = {
-                                if (!isCheckingUpdate) {
-                                    scope.launch {
-                                        isCheckingUpdate = true
-                                        updateStatusMessage = context.getString(R.string.settings_update_checking)
-                                        val update = UpdateManager.getInstance(context).checkForUpdate(force = true)
-                                        isCheckingUpdate = false
-                                        if (update != null) {
-                                            foundUpdateInfo = update
-                                            updateStatusMessage = context.getString(
-                                                R.string.settings_update_found,
-                                                update.versionName
-                                            )
-                                        } else {
-                                            updateStatusMessage = context.getString(R.string.settings_update_latest)
-                                        }
-                                    }
-                                }
-                            },
-                            trailing = {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(colors.surface)
-                                        .border(1.dp, colors.border, RoundedCornerShape(50))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (isCheckingUpdate) "…" else stringResource(R.string.settings_update_check),
-                                        style = Typography.labelSmall,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.textPrimary
-                                    )
-                                }
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Sailys v${BuildConfig.VERSION_NAME} • Media3 & Jetpack Compose",
-                            style = Typography.labelSmall,
-                            fontSize = 11.sp,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.settings_about_desc),
-                            style = Typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = colors.textMuted
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "by sainichi • based on Kuro by ayashiiiyo (GPL-3.0)",
-                            style = Typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = colors.textMuted
+                            title = stringResource(R.string.about_title),
+                            subtitle = "Sailys v${BuildConfig.VERSION_NAME}",
+                            onClick = { showAbout = true }
                         )
                     }
                 }
@@ -838,17 +773,8 @@ fun SettingsDialog(
         )
     }
 
-    if (foundUpdateInfo != null) {
-        UpdateDialog(
-            updateInfo = foundUpdateInfo!!,
-            onDownloadClick = {
-                UpdateManager.getInstance(context).startDownloadAndInstall(foundUpdateInfo!!)
-                foundUpdateInfo = null
-            },
-            onDismiss = {
-                foundUpdateInfo = null
-            }
-        )
+    if (showAbout) {
+        AboutDialog(onDismiss = { showAbout = false })
     }
 }
 

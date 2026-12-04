@@ -303,4 +303,12 @@ You</string>
     <string name="settings_section_display">DISPLAY</string>
     <string name="settings_vinyl_title">Vinyl record cover</string>
     <string name="settings_vinyl_desc">Round cover that spins while a song plays</string>
+    <string name="about_title">About</string>
+    <string name="about_section_social">Social media</string>
+    <string name="about_whatsapp_title">sainichi on WhatsApp</string>
+    <string name="about_whatsapp_desc">Follow the sainichi channel on WhatsApp</string>
+    <string name="about_section_credits">Credits</string>
+    <string name="about_credit_kuro">Based on Kuro by ayashiiiyo (GPL-3.0)</string>
+    <string name="about_credit_newpipe">by Team NewPipe (GPL-3.0)</string>
+    <string name="about_license_desc">Sailys is open source under the same license</string>
 </resources>

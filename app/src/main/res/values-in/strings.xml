@@ -303,4 +303,12 @@ Untukmu</string>
     <string name="settings_section_display">TAMPILAN</string>
     <string name="settings_vinyl_title">Cover piringan hitam</string>
     <string name="settings_vinyl_desc">Cover bulat yang berputar saat lagu diputar</string>
+    <string name="about_title">Tentang</string>
+    <string name="about_section_social">Media sosial</string>
+    <string name="about_whatsapp_title">sainichi di WhatsApp</string>
+    <string name="about_whatsapp_desc">Ikuti saluran sainichi di WhatsApp</string>
+    <string name="about_section_credits">Kredit</string>
+    <string name="about_credit_kuro">Berdasarkan Kuro oleh ayashiiiyo (GPL-3.0)</string>
+    <string name="about_credit_newpipe">oleh Team NewPipe (GPL-3.0)</string>
+    <string name="about_license_desc">Sailys open source dengan lisensi yang sama</string>
 </resources>
