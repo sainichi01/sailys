@@ -62,6 +62,13 @@ import com.ayashii.kuro.ui.motion.KuroFlowEngine
 import com.ayashii.kuro.ui.motion.KuroFlowEngine.kuroElasticPress
 import com.ayashii.kuro.ui.theme.KuroAppTheme
 import com.ayashii.kuro.ui.theme.Typography
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -117,7 +124,7 @@ fun MiniPlayer(
                 scaleY = liftScale
                 alpha = (1f - (liftProgress * 0.12f)).coerceIn(0.88f, 1f)
             }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .shadow(6.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
             .background(solidContainerColor)
@@ -200,7 +207,7 @@ fun MiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
                 .graphicsLayer {
                     translationX = animatedOffsetX * 0.42f
                 },
@@ -260,19 +267,10 @@ fun MiniPlayer(
                     label = "mini_metadata"
                 ) { animatedTrack ->
                     Column {
-                        Text(
+                        ScrollingTitle(
                             text = animatedTrack.title,
-                            style = Typography.titleSmall.copy(fontSize = 14.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = if (isPlaying) TextOverflow.Clip else TextOverflow.Ellipsis,
-                            modifier = if (isPlaying) {
-                                Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp)
-                            } else {
-                                Modifier
-                            }
+                            enabled = isPlaying,
+                            color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -285,6 +283,26 @@ fun MiniPlayer(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(5.dp))
+                val trackLineColor = colors.border.copy(alpha = 0.55f)
+                val activeLineColor = colors.textPrimary
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .drawBehind {
+                            val p = (progressProvider?.invoke() ?: progress).coerceIn(0f, 1f)
+                            drawRect(color = trackLineColor, size = size)
+                            if (p > 0f) {
+                                drawRect(
+                                    color = activeLineColor,
+                                    topLeft = Offset.Zero,
+                                    size = Size(width = size.width * p, height = size.height)
+                                )
+                            }
+                        }
+                )
             }
 
             IconButton(
@@ -332,25 +350,56 @@ fun MiniPlayer(
             }
         }
 
-        val trackLineColor = colors.border.copy(alpha = 0.55f)
-        val activeLineColor = colors.textPrimary
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 22.dp, end = 22.dp, bottom = 8.dp)
-                .height(2.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .drawBehind {
-                    val p = (progressProvider?.invoke() ?: progress).coerceIn(0f, 1f)
-                    drawRect(color = trackLineColor, size = size)
-                    if (p > 0f) {
-                        drawRect(
-                            color = activeLineColor,
-                            topLeft = Offset.Zero,
-                            size = Size(width = size.width * p, height = size.height)
-                        )
-                    }
-                }
+    }
+}
+
+@Composable
+private fun ScrollingTitle(
+    text: String,
+    enabled: Boolean,
+    color: Color
+) {
+    val density = LocalDensity.current
+    var boxWidth by remember { mutableFloatStateOf(0f) }
+    var textWidth by remember(text) { mutableFloatStateOf(0f) }
+    val offset = remember(text) { mutableFloatStateOf(0f) }
+    val overflow = textWidth - boxWidth
+
+    LaunchedEffect(enabled, overflow, text) {
+        offset.floatValue = 0f
+        if (!enabled || overflow <= 1f) return@LaunchedEffect
+        val speed = with(density) { 32.dp.toPx() }
+        while (true) {
+            delay(1500L)
+            var last = withFrameNanos { it }
+            while (offset.floatValue < overflow) {
+                val now = withFrameNanos { it }
+                offset.floatValue = (offset.floatValue + (now - last) / 1_000_000_000f * speed)
+                    .coerceAtMost(overflow)
+                last = now
+            }
+            delay(1200L)
+            offset.floatValue = 0f
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .onSizeChanged { boxWidth = it.width.toFloat() }
+    ) {
+        Text(
+            text = text,
+            style = Typography.titleSmall.copy(fontSize = 14.sp),
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = if (enabled) TextOverflow.Visible else TextOverflow.Ellipsis,
+            modifier = (if (enabled) Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true) else Modifier)
+                .onSizeChanged { textWidth = it.width.toFloat() }
+                .graphicsLayer { translationX = -offset.floatValue }
         )
     }
 }
