@@ -823,6 +823,25 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }, MoreExecutors.directExecutor())
     }
 
+    private fun resyncPlaybackFromController(controller: MediaController) {
+        _isPlaying.value = controller.isPlaying
+        val d = controller.duration
+        if (d > 0) _duration.value = d
+        val pos = controller.currentPosition.coerceAtLeast(0L)
+        _playbackPosition.value = pos
+        anchorPosition = pos
+        val nowTs = SystemClock.elapsedRealtime()
+        anchorTimestamp = nowTs
+        lastGroundTruthSync = nowTs
+        if (controller.isPlaying) startProgressTracking() else stopProgressTracking()
+    }
+
+    fun resyncFromController() {
+        val c = mediaController ?: return
+        syncCurrentTrackFromController()
+        resyncPlaybackFromController(c)
+    }
+
     private fun syncCurrentTrackFromController() {
         val controller = mediaController ?: return
         val item = controller.currentMediaItem ?: return
@@ -836,6 +855,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 _currentTrack.value = updated
                 queueManager.updateCurrentTrack(updated)
             }
+            resyncPlaybackFromController(controller)
             return
         }
         if (item.mediaId.isBlank() && metadata.title.isNullOrBlank()) return
@@ -1858,6 +1878,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppForegrounded() {
+        resyncFromController()
         viewModelScope.launch(Dispatchers.IO) {
             val snapshot = UiStateCache.loadSnapshot(getApplication())
             // Always lock entry page to Home (page 0)

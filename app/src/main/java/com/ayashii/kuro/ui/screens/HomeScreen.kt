@@ -722,57 +722,77 @@ private fun StreakCard() {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                if (lit) {
-                    Row {
-                        Text(
-                            text = state.current.toString(),
-                            style = Typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            modifier = Modifier.alignByBaseline()
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.streak_days_unit),
-                            style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.alignByBaseline()
-                        )
-                    }
+                val hoursF = state.totalMs / 3_600_000f
+                val hoursText = if (hoursF < 10f) {
+                    "%.1f".format(java.util.Locale.US, hoursF).replace('.', ',')
                 } else {
+                    hoursF.toInt().toString()
+                }
+                val allStyles = com.ayashii.kuro.ui.components.FlameStyles
+                val nextStyle = allStyles.firstOrNull { it.minHours > hoursF }
+                val baseHours = if (hoursF >= style.minHours) style.minHours.toFloat() else 0f
+                val levelProgress = if (nextStyle == null) 1f
+                    else ((hoursF - baseHours) / (nextStyle.minHours - baseHours)).coerceIn(0f, 1f)
+                Row {
                     Text(
-                        text = stringResource(R.string.streak_start),
-                        style = Typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+                        text = hoursText,
+                        style = Typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold),
                         color = colors.textPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.streak_hours_unit),
+                        style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alignByBaseline()
                     )
                 }
                 Text(
-                    text = stringResource(style.nameRes),
+                    text = if (lit) {
+                        stringResource(style.nameRes) + " \u00B7 " + stringResource(R.string.streak_days_short, state.current)
+                    } else {
+                        stringResource(style.nameRes)
+                    },
                     style = Typography.bodyMedium.copy(fontSize = 16.sp),
                     color = colors.textMuted,
                     maxLines = 1
                 )
-                if (!state.doneToday) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colors.textMuted.copy(alpha = 0.2f))
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.85f)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(colors.textMuted.copy(alpha = 0.2f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progress)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(style.glow)
-                        )
-                    }
+                            .fillMaxWidth(levelProgress)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(style.glow)
+                    )
                 }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (nextStyle != null) {
+                        stringResource(
+                            R.string.streak_next,
+                            hoursText,
+                            nextStyle.minHours,
+                            stringResource(nextStyle.nameRes)
+                        )
+                    } else {
+                        stringResource(R.string.streak_max)
+                    },
+                    style = Typography.bodySmall.copy(fontSize = 11.sp),
+                    color = colors.textMuted,
+                    maxLines = 1
+                )
             }
         }
     }

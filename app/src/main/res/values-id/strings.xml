@@ -295,6 +295,10 @@ Untukmu</string>
     <string name="streak_unlocked">Terbuka</string>
     <string name="streak_here">Kamu di sini</string>
     <string name="streak_total">Total mendengarkan: %1$d jam %2$d menit</string>
+    <string name="streak_days_short">%1$d hari beruntun</string>
+    <string name="streak_hours_unit">jam mendengar</string>
+    <string name="streak_next">%1$s / %2$d jam ke %3$s</string>
+    <string name="streak_max">Level tertinggi tercapai</string>
     <string name="streak_left">Tinggal %1$d jam lagi</string>
     <string name="settings_section_display">TAMPILAN</string>
     <string name="settings_vinyl_title">Cover piringan hitam</string>

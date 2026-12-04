@@ -144,6 +144,14 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        // Tombol Kembali di layar utama: sembunyikan aplikasi (seperti Beranda) agar pemutar,
+        // widget lirik, dan status tombol play tetap sinkron.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                moveTaskToBack(true)
+            }
+        })
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
@@ -201,6 +209,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        viewModel.resyncFromController()
         if (intent.getBooleanExtra(EXTRA_EXPAND_PLAYER, false)) {
             viewModel.expandPlayer(true)
         }

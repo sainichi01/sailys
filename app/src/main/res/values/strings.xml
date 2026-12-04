@@ -295,6 +295,10 @@ You</string>
     <string name="streak_unlocked">Unlocked</string>
     <string name="streak_here">You are here</string>
     <string name="streak_total">Total listening: %1$dh %2$dm</string>
+    <string name="streak_days_short">%1$d-day streak</string>
+    <string name="streak_hours_unit">Hours listened</string>
+    <string name="streak_next">%1$s / %2$d h to %3$s</string>
+    <string name="streak_max">Highest level reached</string>
     <string name="streak_left">%1$d h to go</string>
     <string name="settings_section_display">DISPLAY</string>
     <string name="settings_vinyl_title">Vinyl record cover</string>
