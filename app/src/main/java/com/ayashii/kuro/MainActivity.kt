@@ -555,11 +555,16 @@ fun MiniPlayerContainer(
     isLoading: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val positionMs by viewModel.playbackPosition.collectAsState()
+    val durationMs by viewModel.duration.collectAsState()
     MiniPlayer(
         track = track,
         isPlaying = isPlaying,
         isLoading = isLoading,
-        progressProvider = { viewModel.getProgress() },
+        progressProvider = {
+            val total = if (durationMs > 0) durationMs else track.durationSeconds * 1000L
+            if (total > 0) (positionMs.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+        },
         onPlayPauseClick = { viewModel.togglePlayPause() },
         onSkipNextClick = { viewModel.skipNext() },
         onSkipPreviousClick = { viewModel.skipPrevious() },

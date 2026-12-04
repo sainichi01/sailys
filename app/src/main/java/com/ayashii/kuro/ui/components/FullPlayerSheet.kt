@@ -1147,7 +1147,7 @@ private fun YtmActionPill(
 internal fun VinylDisc(
     track: Track,
     isPlaying: Boolean,
-    coverFraction: Float = 0.62f,
+    coverFraction: Float = 1f,
     holeFraction: Float = 0.07f
 ) {
     val angle = remember { mutableFloatStateOf(0f) }
@@ -1164,8 +1164,7 @@ internal fun VinylDisc(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = angle.floatValue }
-                .vinylGrooves(),
+                .graphicsLayer { rotationZ = angle.floatValue },
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(

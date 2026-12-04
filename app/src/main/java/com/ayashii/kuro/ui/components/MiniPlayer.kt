@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -61,6 +64,7 @@ import com.ayashii.kuro.ui.theme.KuroAppTheme
 import com.ayashii.kuro.ui.theme.Typography
 import kotlin.math.abs
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(
     track: Track,
@@ -113,8 +117,11 @@ fun MiniPlayer(
                 scaleY = liftScale
                 alpha = (1f - (liftProgress * 0.12f)).coerceIn(0.88f, 1f)
             }
-            .clip(RoundedCornerShape(topStart = dynamicCornerDp, topEnd = dynamicCornerDp))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .shadow(6.dp, RoundedCornerShape(28.dp), clip = false)
+            .clip(RoundedCornerShape(28.dp))
             .background(solidContainerColor)
+            .border(1.dp, colors.border.copy(alpha = 0.5f), RoundedCornerShape(28.dp))
             .clickable(interactionSource = interactionSource, indication = null) { onClick() }
             .pointerInput(track.id, isPlaying) {
                 detectDragGestures(
@@ -190,13 +197,6 @@ fun MiniPlayer(
                 )
             }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.8.dp)
-                .background(colors.border.copy(alpha = 0.55f))
-        )
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -214,7 +214,7 @@ fun MiniPlayer(
                     VinylDisc(
                         track = track,
                         isPlaying = isPlaying,
-                        coverFraction = 0.86f,
+                        coverFraction = 1f,
                         holeFraction = 0.13f
                     )
                 } else AnimatedContent(
@@ -266,7 +266,13 @@ fun MiniPlayer(
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false,
+                            overflow = if (isPlaying) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = if (isPlaying) {
+                                Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp)
+                            } else {
+                                Modifier
+                            }
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -331,7 +337,9 @@ fun MiniPlayer(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(start = 22.dp, end = 22.dp, bottom = 8.dp)
                 .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
                 .drawBehind {
                     val p = (progressProvider?.invoke() ?: progress).coerceIn(0f, 1f)
                     drawRect(color = trackLineColor, size = size)
