@@ -69,6 +69,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.Brush
+import com.ayashii.kuro.ui.theme.rememberDynamicDominantColor
 import kotlin.math.abs
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -111,6 +114,16 @@ fun MiniPlayer(
     val liftProgress = ((-animatedOffsetY) / 140f).coerceIn(0f, 1f)
     val dynamicCornerDp = (liftProgress * 18f).dp
     val solidContainerColor = if (colors.isDark) Color(0xFF141414) else Color(0xFFF6F6F6)
+    val dominantRaw = rememberDynamicDominantColor(track.thumbnailUrlForDisplay(160), colors.card)
+    val dominant by animateColorAsState(
+        targetValue = dominantRaw,
+        animationSpec = tween(600),
+        label = "mini_tint"
+    )
+    val tintBrush = Brush.horizontalGradient(
+        0f to dominant.copy(alpha = 0.30f),
+        1f to dominant.copy(alpha = 0.07f)
+    )
 
     Column(
         modifier = modifier
@@ -125,10 +138,10 @@ fun MiniPlayer(
                 alpha = (1f - (liftProgress * 0.12f)).coerceIn(0.88f, 1f)
             }
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .shadow(6.dp, RoundedCornerShape(28.dp), clip = false)
             .clip(RoundedCornerShape(28.dp))
-            .background(solidContainerColor)
-            .border(1.dp, colors.border.copy(alpha = 0.5f), RoundedCornerShape(28.dp))
+            .background(colors.card)
+            .background(tintBrush)
+            .border(1.dp, colors.border.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
             .clickable(interactionSource = interactionSource, indication = null) { onClick() }
             .pointerInput(track.id, isPlaying) {
                 detectDragGestures(
