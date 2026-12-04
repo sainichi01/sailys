@@ -1520,6 +1520,14 @@ fun PlayerScrubber(
     val currentPositionMs by viewModel.playbackPosition.collectAsState()
     val bufferedPositionMs by viewModel.bufferedPosition.collectAsState()
     val durationMs by viewModel.duration.collectAsState()
+    val isPlayingNow by viewModel.isPlaying.collectAsState()
+
+    LaunchedEffect(isPlayingNow) {
+        while (isPlayingNow) {
+            viewModel.ensureProgressTracking()
+            delay(500L)
+        }
+    }
 
     val effectiveDuration = if (durationMs > 0) durationMs else (track.durationSeconds * 1000L).coerceAtLeast(1L)
     val progress = if (effectiveDuration > 0) {

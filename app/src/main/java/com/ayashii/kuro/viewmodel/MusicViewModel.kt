@@ -965,6 +965,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun ensureProgressTracking() {
+        if (_isPlaying.value && progressJob?.isActive != true) startProgressTracking()
+    }
+
     private fun stopProgressTracking() {
         progressJob?.cancel()
         mediaController?.let { ctrl ->

@@ -46,6 +46,8 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,7 +138,9 @@ fun SettingsDialog(
     var showDownloadQualityPicker by remember { mutableStateOf(false) }
     var showAppLangPicker by remember { mutableStateOf(false) }
     var showLyricsLangPicker by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+    var foundUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
 
     val scrollState = rememberScrollState()
 
@@ -469,9 +474,101 @@ fun SettingsDialog(
                     SettingsGroupCard {
                         SettingsActionRow(
                             icon = Icons.Outlined.Info,
-                            title = stringResource(R.string.about_title),
-                            subtitle = "Sailys v${BuildConfig.VERSION_NAME}",
-                            onClick = { showAbout = true }
+                            title = stringResource(R.string.settings_update),
+                            subtitle = updateStatusMessage ?: "Sailys v${BuildConfig.VERSION_NAME}",
+                            onClick = {
+                                if (!isCheckingUpdate) {
+                                    scope.launch {
+                                        isCheckingUpdate = true
+                                        updateStatusMessage = context.getString(R.string.settings_update_checking)
+                                        val update = UpdateManager.getInstance(context).checkForUpdate(force = true)
+                                        isCheckingUpdate = false
+                                        if (update != null) {
+                                            foundUpdateInfo = update
+                                            updateStatusMessage = context.getString(
+                                                R.string.settings_update_found,
+                                                update.versionName
+                                            )
+                                        } else {
+                                            updateStatusMessage = context.getString(R.string.settings_update_latest)
+                                        }
+                                    }
+                                }
+                            },
+                            trailing = {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(colors.surface)
+                                        .border(1.dp, colors.border, RoundedCornerShape(50))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isCheckingUpdate) "…" else stringResource(R.string.settings_update_check),
+                                        style = Typography.labelSmall,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                            }
+                        )
+                        SettingsRowDivider()
+                        SettingsActionRow(
+                            icon = Icons.Outlined.Language,
+                            title = stringResource(R.string.about_whatsapp_title),
+                            subtitle = stringResource(R.string.about_whatsapp_desc),
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://whatsapp.com/channel/0029VaXWuEkDDmFdnN7UJh3y")
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        )
+                        SettingsRowDivider()
+                        SettingsInfoRow(
+                            icon = Icons.Outlined.Code,
+                            title = "Kuro",
+                            subtitle = stringResource(R.string.about_credit_kuro)
+                        )
+                        SettingsRowDivider()
+                        SettingsInfoRow(
+                            icon = Icons.Outlined.Code,
+                            title = "NewPipe Extractor",
+                            subtitle = stringResource(R.string.about_credit_newpipe)
+                        )
+                        SettingsRowDivider()
+                        SettingsInfoRow(
+                            icon = Icons.Outlined.Description,
+                            title = "GNU GPL-3.0",
+                            subtitle = stringResource(R.string.about_license_desc)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Thanks for using my app",
+                            style = Typography.labelSmall,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            color = colors.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "btw Katou Megumi bini admin",
+                            style = Typography.labelSmall,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            color = colors.textMuted
                         )
                     }
                 }
@@ -773,8 +870,17 @@ fun SettingsDialog(
         )
     }
 
-    if (showAbout) {
-        AboutDialog(onDismiss = { showAbout = false })
+    if (foundUpdateInfo != null) {
+        UpdateDialog(
+            updateInfo = foundUpdateInfo!!,
+            onDownloadClick = {
+                UpdateManager.getInstance(context).startDownloadAndInstall(foundUpdateInfo!!)
+                foundUpdateInfo = null
+            },
+            onDismiss = {
+                foundUpdateInfo = null
+            }
+        )
     }
 }
 
@@ -884,6 +990,39 @@ private fun SettingsActionRow(
                 contentDescription = null,
                 tint = colors.textMuted,
                 modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    val colors = KuroAppTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIconBadge(icon = icon)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = Typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = Typography.bodySmall,
+                color = colors.textMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
