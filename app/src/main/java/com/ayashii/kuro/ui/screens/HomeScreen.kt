@@ -225,7 +225,7 @@ fun HomeScreen(
         viewModel.loadTrending()
     }
 
-    val colors = KuroAppTheme.colors
+    val baseColors = KuroAppTheme.colors
 
     val ambientImageUrl = remember(currentTrack?.id, homeSections, trendingTracks, selectedGenre) {
         currentTrack?.thumbnailUrlForDisplay(192)
@@ -234,9 +234,9 @@ fun HomeScreen(
     }
     val dominantAmbient = rememberDynamicDominantColor(
         imageUrl = ambientImageUrl,
-        defaultColor = colors.card
+        defaultColor = baseColors.card
     )
-    val topAmbientTint = remember(dominantAmbient, selectedGenre, colors.isDark, colors.card) {
+    val topAmbientTint = remember(dominantAmbient, selectedGenre, baseColors.isDark, baseColors.card) {
         val moodBoost = when (selectedGenre) {
             "Feel good" -> Color(0xFF4C3A1E)
             "Relax" -> Color(0xFF1D353A)
@@ -248,11 +248,21 @@ fun HomeScreen(
             else -> dominantAmbient
         }
         val blended = if (selectedGenre == "Semua") dominantAmbient else lerp(dominantAmbient, moodBoost, 0.55f)
+        // ambient-soft
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(blended.copy(alpha = 1f).toArgb(), hsv)
-        hsv[1] = (hsv[1] * 1.3f).coerceIn(0f, 1f)
-        hsv[2] = if (colors.isDark) hsv[2].coerceIn(0.45f, 0.85f) else hsv[2].coerceIn(0.7f, 1f)
-        Color(android.graphics.Color.HSVToColor(hsv))
+        hsv[1] = (hsv[1] * 1.1f).coerceIn(0f, 1f)
+        hsv[2] = if (baseColors.isDark) hsv[2].coerceIn(0.40f, 0.75f) else hsv[2].coerceIn(0.75f, 1f)
+        val rawTint = Color(android.graphics.Color.HSVToColor(hsv))
+        fun q(v: Float): Float = (Math.round(v * 255f / 12f) * 12f / 255f).coerceIn(0f, 1f)
+        Color(q(rawTint.red), q(rawTint.green), q(rawTint.blue))
+    }
+
+    val colors = remember(baseColors, topAmbientTint) {
+        baseColors.copy(
+            card = lerp(baseColors.card, topAmbientTint, if (baseColors.isDark) 0.16f else 0.14f),
+            border = lerp(baseColors.border, topAmbientTint, 0.22f)
+        )
     }
 
     val onSmartItemTap: (Track, List<Track>) -> Unit = { item, sectionTracks ->
@@ -263,15 +273,18 @@ fun HomeScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.ayashii.kuro.ui.theme.LocalKuroColors provides colors
+    ) {
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.80f else 0.55f),
-                        0.30f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.42f else 0.28f),
-                        0.62f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.14f else 0.10f),
+                        0.0f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.55f else 0.30f),
+                        0.20f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.22f else 0.12f),
+                        0.42f to colors.background,
                         1.0f to colors.background
                     )
                 )
@@ -523,6 +536,7 @@ fun HomeScreen(
                 )
             }
         }
+    }
     }
 
     if (showProfileMenu) {

@@ -431,7 +431,7 @@ class LyricsRepository(private val context: Context) {
         try {
             val request = Request.Builder()
                 .url("https://api-lyrics.simpmusic.org/v1/" + lrcEnc(trackId))
-                .header("User-Agent", "Sailys/1.0 (https://github.com/sainichi01/sailys)")
+                .header("User-Agent", "SimpMusicLyrics/1.0")
                 .header("Accept", "application/json")
                 .get()
                 .build()
@@ -449,16 +449,21 @@ class LyricsRepository(private val context: Context) {
                 val dur = obj.optDouble("durationSeconds", 0.0)
                 val hasDur = durationSeconds > 0 && dur > 0.0
                 val diff = if (hasDur) Math.abs(dur - durationSeconds) else 0.0
-                if (hasDur && diff > 10.0) continue
-                val synced = listOf("syncedLyrics", "richSyncLyrics")
-                    .map { k -> if (obj.isNull(k)) "" else obj.optString(k, "") }
-                    .firstOrNull { it.isNotBlank() } ?: ""
-                if (synced.isBlank()) continue
-                val cleaned = synced.lines()
-                    .filterNot { it.contains("Synced by Noob.exe", ignoreCase = true) }
-                    .joinToString("\n")
-                val lines = LrcParser.sanitizeLines(LrcParser.parse(cleaned))
-                if (lines.isEmpty() || !isValidLyricsLines(lines)) continue
+                var lines: List<LyricLine> = emptyList()
+                for (k in listOf("syncedLyrics", "richSyncLyrics")) {
+                    val raw = if (obj.isNull(k)) "" else obj.optString(k, "")
+                    if (raw.isBlank()) continue
+                    val cleaned = raw.lines()
+                        .filterNot { it.contains("Synced by Noob.exe", ignoreCase = true) }
+                        .joinToString("\n")
+                        .replace(Regex("<\\d{1,3}:\\d{2}(?:\\.\\d{1,3})?>"), "")
+                    val parsed = LrcParser.sanitizeLines(LrcParser.parse(cleaned))
+                    if (parsed.isNotEmpty() && isValidLyricsLines(parsed)) {
+                        lines = parsed
+                        break
+                    }
+                }
+                if (lines.isEmpty()) continue
                 if (diff < bestRank) {
                     bestRank = diff
                     best = LyricsData(trackId = trackId, title = title, artist = artist, lines = lines, isSynced = true)
