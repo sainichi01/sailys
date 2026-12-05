@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import com.ayashii.kuro.ui.theme.glassLite
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -349,8 +351,8 @@ fun MiniPlayer(
                 modifier = Modifier.size(38.dp)
             ) {
                 Icon(
-                    imageVector = if (track.isFavorite) androidx.compose.material.icons.Icons.Filled.Favorite
-                    else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder,
+                    imageVector = if (track.isFavorite) Icons.Filled.Favorite
+                    else Icons.Outlined.FavoriteBorder,
                     contentDescription = "Favorit",
                     tint = if (track.isFavorite) androidx.compose.ui.graphics.Color(0xFFFF4D6D) else colors.textMuted,
                     modifier = Modifier.size(22.dp)
