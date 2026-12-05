@@ -6,6 +6,8 @@ import android.util.LruCache
 import com.ayashii.kuro.data.settings.LyricsLanguage
 import com.ayashii.kuro.data.settings.SettingsManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,6 +32,13 @@ class LyricsRepository(private val context: Context) {
 
     init {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val srcFlag = File(diskCacheDir, ".src2")
+                if (!srcFlag.exists()) {
+                    diskCacheDir.listFiles { f -> f.name.endsWith(".empty") }?.forEach { it.delete() }
+                    srcFlag.createNewFile()
+                }
+            } catch (_: Exception) {}
             try {
                 for (v in 4..10) {
                     val oldCache = File(appContext.cacheDir, "lyrics_cache_v$v")
@@ -180,6 +189,26 @@ class LyricsRepository(private val context: Context) {
             }
         }
 
+        var extraHadError = false
+        if (lyrics == null || !lyrics.isSynced) {
+            val extraResults = coroutineScope {
+                ExtraLyricsSources.NAMES.map { n ->
+                    n to async {
+                        fetchExtra(n, trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+                    }
+                }.map { (n, d) -> n to d.await() }
+            }
+            for ((n, r) in extraResults) {
+                if (r is LyricsFetchResult.Error) extraHadError = true
+                if (r is LyricsFetchResult.Success) {
+                    val ls = LrcParser.sanitizeLines(r.data.lines)
+                    if (isValidLyricsLines(ls) && (lyrics == null || (r.data.isSynced && !lyrics.isSynced))) {
+                        lyrics = r.data.copy(lines = ls, source = n)
+                    }
+                }
+            }
+        }
+
         if (lyrics != null) {
             try {
                 pruneDiskCacheIfNeeded()
@@ -208,7 +237,7 @@ class LyricsRepository(private val context: Context) {
             }
         } else {
             val liriqoVerifiedEmpty = liriqoResult is LyricsFetchResult.Empty || liriqoResult is LyricsFetchResult.Success
-            val hadNetworkError = betterResult is LyricsFetchResult.Error || liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error || simpResult is LyricsFetchResult.Error
+            val hadNetworkError = betterResult is LyricsFetchResult.Error || liriqoResult is LyricsFetchResult.Error || fallbackResult is LyricsFetchResult.Error || simpResult is LyricsFetchResult.Error || extraHadError
 
             if (!hadNetworkError && liriqoVerifiedEmpty) {
                 synchronized(negativeCache) { negativeCache.put(trackId, System.currentTimeMillis()) }
@@ -238,6 +267,7 @@ class LyricsRepository(private val context: Context) {
             "Liriqo" -> fetchFromLiriqo(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             "LrcLib" -> fetchFromLrcLib(trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             "SimpMusic" -> fetchFromSimpMusic(trackId, title, artist, durationSeconds)
+            in ExtraLyricsSources.NAMES -> fetchExtra(source, trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
             else -> return@withContext null
         }
         if (result !is LyricsFetchResult.Success) return@withContext null
@@ -257,6 +287,24 @@ class LyricsRepository(private val context: Context) {
         }
         synchronized(negativeCache) { negativeCache.remove(trackId) }
         chosen
+    }
+
+    private suspend fun fetchExtra(
+        name: String,
+        trackId: String,
+        title: String,
+        artist: String,
+        cleanTitle: String,
+        cleanArtist: String,
+        durationSeconds: Long
+    ): LyricsFetchResult = withContext(Dispatchers.IO) {
+        val r = ExtraLyricsSources.fetch(name, httpClient, trackId, title, artist, cleanTitle, cleanArtist, durationSeconds)
+        val d = r.data
+        when {
+            d != null -> LyricsFetchResult.Success(d)
+            r.error -> LyricsFetchResult.Error
+            else -> LyricsFetchResult.Empty
+        }
     }
 
     private fun pruneDiskCacheIfNeeded() {

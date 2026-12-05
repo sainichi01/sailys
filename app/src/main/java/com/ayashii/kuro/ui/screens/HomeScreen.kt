@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -247,7 +248,11 @@ fun HomeScreen(
             else -> dominantAmbient
         }
         val blended = if (selectedGenre == "Semua") dominantAmbient else lerp(dominantAmbient, moodBoost, 0.55f)
-        blended.copy(alpha = if (colors.isDark) 0.36f else 0.14f)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(blended.copy(alpha = 1f).toArgb(), hsv)
+        hsv[1] = (hsv[1] * 1.3f).coerceIn(0f, 1f)
+        hsv[2] = if (colors.isDark) hsv[2].coerceIn(0.45f, 0.85f) else hsv[2].coerceIn(0.7f, 1f)
+        Color(android.graphics.Color.HSVToColor(hsv))
     }
 
     val onSmartItemTap: (Track, List<Track>) -> Unit = { item, sectionTracks ->
@@ -264,8 +269,9 @@ fun HomeScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to topAmbientTint,
-                        0.28f to colors.background,
+                        0.0f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.80f else 0.55f),
+                        0.30f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.42f else 0.28f),
+                        0.62f to lerp(colors.background, topAmbientTint, if (colors.isDark) 0.14f else 0.10f),
                         1.0f to colors.background
                     )
                 )
