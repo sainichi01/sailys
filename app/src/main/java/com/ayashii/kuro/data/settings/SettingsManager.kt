@@ -185,6 +185,12 @@ class SettingsManager private constructor(private val context: Context) {
     private val _vinylCover = MutableStateFlow(prefs.getBoolean(KEY_VINYL_COVER, true))
     val vinylCover: StateFlow<Boolean> = _vinylCover.asStateFlow()
 
+    private val _blurEnabled = MutableStateFlow(prefs.getBoolean(KEY_BLUR_ENABLED, true))
+    val blurEnabled: StateFlow<Boolean> = _blurEnabled.asStateFlow()
+
+    private val _blurRadius = MutableStateFlow(prefs.getInt(KEY_BLUR_RADIUS, 24).coerceIn(8, 48))
+    val blurRadius: StateFlow<Int> = _blurRadius.asStateFlow()
+
     private val _downloadTreeUri = MutableStateFlow(prefs.getString(KEY_DOWNLOAD_TREE_URI, null))
     val downloadTreeUri: StateFlow<String?> = _downloadTreeUri.asStateFlow()
 
@@ -306,6 +312,17 @@ class SettingsManager private constructor(private val context: Context) {
     fun setVinylCover(enabled: Boolean) {
         _vinylCover.value = enabled
         prefs.edit().putBoolean(KEY_VINYL_COVER, enabled).apply()
+    }
+
+    fun setBlurEnabled(enabled: Boolean) {
+        _blurEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_BLUR_ENABLED, enabled).apply()
+    }
+
+    fun setBlurRadius(dp: Int) {
+        val v = dp.coerceIn(8, 48)
+        _blurRadius.value = v
+        prefs.edit().putInt(KEY_BLUR_RADIUS, v).apply()
     }
 
     fun setAutoTranslate(enabled: Boolean) {
@@ -497,6 +514,8 @@ class SettingsManager private constructor(private val context: Context) {
         private const val KEY_AUDIO_SUB_QUALITY = "audio_sub_quality"
         private const val KEY_AUTO_TRANSLATE = "lyrics_auto_translate"
         private const val KEY_VINYL_COVER = "vinyl_cover"
+        private const val KEY_BLUR_ENABLED = "ui_blur_enabled"
+        private const val KEY_BLUR_RADIUS = "ui_blur_radius"
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
         private const val KEY_DOWNLOAD_SUB_QUALITY = "download_sub_quality"
 

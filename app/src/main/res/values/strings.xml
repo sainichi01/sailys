@@ -311,4 +311,14 @@ You</string>
     <string name="about_credit_kuro">Based on Kuro by ayashiiiyo (GPL-3.0)</string>
     <string name="about_credit_newpipe">by Team NewPipe (GPL-3.0)</string>
     <string name="about_license_desc">Sailys is open source under the same license</string>
+    <string name="settings_section_graphics">Graphics &amp; Performance</string>
+    <string name="graphics_load_title">Device &amp; GPU load</string>
+    <string name="graphics_load_value">Estimated load: %1$d%% · %2$s</string>
+    <string name="graphics_tier_light">Light</string>
+    <string name="graphics_tier_medium">Moderate</string>
+    <string name="graphics_tier_heavy">Heavy</string>
+    <string name="graphics_blur_title">Interface blur</string>
+    <string name="graphics_blur_desc">Mini player uses a blurred cover backdrop</string>
+    <string name="graphics_blur_need12">Requires Android 12 or newer</string>
+    <string name="graphics_blur_radius">Blur intensity — %1$d dp</string>
 </resources>

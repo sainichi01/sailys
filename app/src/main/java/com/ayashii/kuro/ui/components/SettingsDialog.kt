@@ -74,6 +74,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import android.os.Build
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -465,6 +468,134 @@ fun SettingsDialog(
                                     uncheckedTrackColor = colors.surface
                                 )
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    val blurOn by settingsManager.blurEnabled.collectAsState()
+                    val blurRadius by settingsManager.blurRadius.collectAsState()
+                    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    val gpuLoad = estimateGpuLoad(blurOn && blurSupported, blurRadius)
+                    val gpuPercent = (gpuLoad * 100f).toInt()
+                    val gpuTierText = when {
+                        gpuLoad < 0.3f -> stringResource(R.string.graphics_tier_light)
+                        gpuLoad < 0.6f -> stringResource(R.string.graphics_tier_medium)
+                        else -> stringResource(R.string.graphics_tier_heavy)
+                    }
+                    val gpuColor = when {
+                        gpuLoad < 0.3f -> Color(0xFF8BC34A)
+                        gpuLoad < 0.6f -> Color(0xFFFFB300)
+                        else -> Color(0xFFE53935)
+                    }
+
+                    SettingsSectionHeader(text = stringResource(R.string.settings_section_graphics))
+                    SettingsGroupCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.graphics_load_title),
+                                style = Typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(colors.surface)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(gpuLoad.coerceAtLeast(0.03f))
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(gpuColor)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.graphics_load_value, gpuPercent, gpuTierText),
+                                style = Typography.bodySmall,
+                                color = colors.textMuted
+                            )
+                        }
+                        SettingsRowDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingsIconBadge(icon = Icons.Outlined.Palette)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.graphics_blur_title),
+                                        style = Typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (blurSupported) R.string.graphics_blur_desc else R.string.graphics_blur_need12
+                                        ),
+                                        style = Typography.bodySmall,
+                                        color = colors.textMuted,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Switch(
+                                checked = blurOn,
+                                onCheckedChange = { settingsManager.setBlurEnabled(it) },
+                                enabled = blurSupported,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = colors.background,
+                                    checkedTrackColor = colors.accent,
+                                    uncheckedThumbColor = colors.textSecondary,
+                                    uncheckedTrackColor = colors.surface
+                                )
+                            )
+                        }
+                        AnimatedVisibility(visible = blurOn && blurSupported) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SettingsRowDivider()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.graphics_blur_radius, blurRadius),
+                                        style = Typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                    Slider(
+                                        value = blurRadius.toFloat(),
+                                        onValueChange = { settingsManager.setBlurRadius(it.toInt()) },
+                                        valueRange = 8f..48f,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = colors.accent,
+                                            activeTrackColor = colors.accent,
+                                            inactiveTrackColor = colors.surface
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1026,6 +1157,14 @@ private fun SettingsInfoRow(
             )
         }
     }
+}
+
+private fun estimateGpuLoad(blurActive: Boolean, radiusDp: Int): Float {
+    var score = 6f
+    if (blurActive) {
+        score += 18f + ((radiusDp - 8) / 40f).coerceIn(0f, 1f) * 22f
+    }
+    return (score / 100f).coerceIn(0f, 1f)
 }
 
 @Composable

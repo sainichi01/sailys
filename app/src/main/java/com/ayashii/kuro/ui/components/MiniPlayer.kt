@@ -72,6 +72,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Brush
 import com.ayashii.kuro.ui.theme.rememberDynamicDominantColor
+import android.os.Build
+import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -98,6 +100,9 @@ fun MiniPlayer(
     var lockedAxis by remember { mutableIntStateOf(0) }
     val interactionSource = remember { MutableInteractionSource() }
     val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
+    val blurOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurEnabled.collectAsState()
+    val blurRadius by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurRadius.collectAsState()
+    val showBlurCover = blurOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
@@ -125,7 +130,7 @@ fun MiniPlayer(
         1f to dominant.copy(alpha = 0.07f)
     )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .kuroElasticPress(interactionSource, pressedScale = 0.985f)
@@ -217,6 +222,21 @@ fun MiniPlayer(
                 )
             }
     ) {
+        if (showBlurCover) {
+            AsyncImage(
+                model = track.thumbnailUrlForDisplay(160),
+                contentDescription = null,
+                modifier = Modifier
+                    .matchParentSize()
+                    .blur(blurRadius.dp),
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(colors.card.copy(alpha = 0.60f))
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

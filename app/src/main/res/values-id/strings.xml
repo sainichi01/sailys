@@ -311,4 +311,14 @@ Untukmu</string>
     <string name="about_credit_kuro">Berdasarkan Kuro oleh ayashiiiyo (GPL-3.0)</string>
     <string name="about_credit_newpipe">oleh Team NewPipe (GPL-3.0)</string>
     <string name="about_license_desc">Sailys open source dengan lisensi yang sama</string>
+    <string name="settings_section_graphics">Grafis &amp; Performa</string>
+    <string name="graphics_load_title">Beban perangkat &amp; GPU</string>
+    <string name="graphics_load_value">Perkiraan beban: %1$d%% · %2$s</string>
+    <string name="graphics_tier_light">Ringan</string>
+    <string name="graphics_tier_medium">Sedang</string>
+    <string name="graphics_tier_heavy">Berat</string>
+    <string name="graphics_blur_title">Efek buram antarmuka</string>
+    <string name="graphics_blur_desc">Latar mini player memakai cover yang diburamkan</string>
+    <string name="graphics_blur_need12">Butuh Android 12 ke atas</string>
+    <string name="graphics_blur_radius">Intensitas buram — %1$d dp</string>
 </resources>

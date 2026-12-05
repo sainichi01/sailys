@@ -566,6 +566,7 @@ class PlaybackService : MediaSessionService() {
         player = forwardingPlayer
 
         val streakManager = com.ayashii.kuro.data.streak.StreakManager.get(applicationContext)
+        val recapStore = com.ayashii.kuro.data.recap.RecapStore.get(applicationContext)
         serviceScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(1000L)
@@ -574,6 +575,15 @@ class PlaybackService : MediaSessionService() {
                         val dur = exoPlayer.duration
                         streakManager.tick(
                             exoPlayer.currentMediaItem?.mediaId.orEmpty(),
+                            1000L,
+                            if (dur > 0L) dur else 0L
+                        )
+                        val meta = exoPlayer.currentMediaItem?.mediaMetadata
+                        recapStore.record(
+                            exoPlayer.currentMediaItem?.mediaId.orEmpty(),
+                            meta?.title?.toString().orEmpty(),
+                            meta?.artist?.toString().orEmpty(),
+                            meta?.artworkUri?.toString().orEmpty(),
                             1000L,
                             if (dur > 0L) dur else 0L
                         )
