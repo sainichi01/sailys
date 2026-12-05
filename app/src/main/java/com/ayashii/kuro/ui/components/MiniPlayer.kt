@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Speaker
+import com.ayashii.kuro.ui.theme.glassLite
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +103,7 @@ fun MiniPlayer(
     val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
     val blurOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurEnabled.collectAsState()
     val blurRadius by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurRadius.collectAsState()
+    val glassOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().glassMode.collectAsState()
     val showBlurCover = blurOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val animatedOffsetX by animateFloatAsState(
@@ -147,6 +149,7 @@ fun MiniPlayer(
             .background(colors.card)
             .background(tintBrush)
             .border(1.dp, colors.border.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+            .glassLite(RoundedCornerShape(28.dp), glassOn)
             .clickable(interactionSource = interactionSource, indication = null) { onClick() }
             .pointerInput(track.id, isPlaying) {
                 detectDragGestures(
@@ -341,19 +344,16 @@ fun MiniPlayer(
             IconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (onAudioOutputClick != null) {
-                        onAudioOutputClick()
-                    } else if (onFavoriteClick != null) {
-                        onFavoriteClick()
-                    }
+                    onFavoriteClick?.invoke()
                 },
                 modifier = Modifier.size(38.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Speaker,
-                    contentDescription = "Cast / Audio Output",
-                    tint = colors.textMuted,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = if (track.isFavorite) androidx.compose.material.icons.Icons.Filled.Favorite
+                    else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder,
+                    contentDescription = "Favorit",
+                    tint = if (track.isFavorite) androidx.compose.ui.graphics.Color(0xFFFF4D6D) else colors.textMuted,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 

@@ -782,7 +782,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         newPosition: Player.PositionInfo,
                         reason: Int
                     ) {
-                        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                             isSeeking = false
                             mediaController?.let { ctrl ->
                                 val pos = ctrl.currentPosition.coerceAtLeast(0L)
@@ -941,7 +941,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         else anchorPosition + elapsed
 
                         val currentPos = _playbackPosition.value
-                        if (currentPos > 0 && calcPos < currentPos) {
+                        if (currentPos > 0 && calcPos < currentPos && currentPos - calcPos < 1500L) {
                             currentPos
                         } else {
                             calcPos

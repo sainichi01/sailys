@@ -266,6 +266,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
     }
 
     // app-tint
+    val glassOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().glassMode.collectAsState()
     val baseColors = KuroAppTheme.colors
     val appDominant = com.ayashii.kuro.ui.theme.rememberDynamicDominantColor(
         imageUrl = currentTrack?.thumbnailUrlForDisplay(160),
@@ -326,13 +327,13 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surface.copy(alpha = 0.96f))
+                        .background(colors.surface.copy(alpha = if (glassOn) 0.62f else 0.96f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(0.8.dp)
-                            .background(colors.border.copy(alpha = 0.42f))
+                            .background(if (glassOn) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f) else colors.border.copy(alpha = 0.42f))
                     )
                     BoxWithConstraints(
                         modifier = Modifier

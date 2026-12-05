@@ -1183,17 +1183,17 @@ private fun SpeedDialSectionHeader(
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
-                    .border(1.dp, colors.border.copy(alpha = 0.5f), CircleShape)
+                    .border(1.5.dp, colors.border.copy(alpha = 0.6f), CircleShape)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             if (strapline.isNotBlank()) {
                 Text(
                     text = strapline.uppercase(),
-                    style = Typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp),
+                    style = Typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), // label-outfit
                     color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1328,7 +1328,7 @@ private fun SimilarToSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = subtitle.uppercase(),
-                style = Typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp),
+                style = Typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), // label-outfit
                 color = colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1711,10 +1711,10 @@ private fun HomeSectionHeader(
             if (strapline.isNotBlank()) {
                 Text(
                     text = strapline.uppercase(),
-                    style = Typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        letterSpacing = 0.8.sp,
-                        fontWeight = FontWeight.Medium
+                    style = Typography.labelMedium.copy(
+                        fontSize = 11.sp,
+                        letterSpacing = 1.4.sp,
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = colors.textMuted,
                     maxLines = 1,
@@ -1732,16 +1732,26 @@ private fun HomeSectionHeader(
         }
         if (!actionText.isNullOrBlank()) {
             Spacer(modifier = Modifier.width(8.dp))
-            Box(
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.accent.copy(alpha = 0.14f))
                     .clickable(onClick = onActionClick)
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                if (actionText != "More") {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
                 Text(
                     text = actionText,
-                    style = Typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = Typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary,
                     maxLines = 1,
                     softWrap = false

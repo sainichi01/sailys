@@ -116,6 +116,7 @@ fun SettingsDialog(
     val currentSubQuality by settingsManager.audioSubQuality.collectAsState()
     val autoTranslate by settingsManager.autoTranslate.collectAsState()
     val vinylCover by settingsManager.vinylCover.collectAsState()
+    val glassMode by settingsManager.glassMode.collectAsState()
     val downloadTreeUri by settingsManager.downloadTreeUri.collectAsState()
     val downloadSubQuality by settingsManager.downloadSubQuality.collectAsState()
 
@@ -469,6 +470,42 @@ fun SettingsDialog(
                                 )
                             )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // glass-mode-row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Efek kaca (Liquid Glass)",
+                                style = Typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Bilah bawah dan mini player jadi bergaya kaca. Mati = tampilan biasa.",
+                                style = Typography.bodySmall,
+                                color = colors.textMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Switch(
+                            checked = glassMode,
+                            onCheckedChange = { settingsManager.setGlassMode(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colors.background,
+                                checkedTrackColor = colors.accent,
+                                uncheckedThumbColor = colors.textSecondary,
+                                uncheckedTrackColor = colors.surface
+                            )
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))

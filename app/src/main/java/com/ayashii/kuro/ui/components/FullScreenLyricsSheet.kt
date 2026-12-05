@@ -138,6 +138,7 @@ fun FullScreenLyricsSheet(
     }
     var showLangPickerDialog by remember { mutableStateOf(false) }
     var showSourceDialog by remember { mutableStateOf(false) }
+    var showLyricsMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isUserDragging by listState.interactionSource.collectIsDraggedAsState()
     var userScrolledRecently by remember { mutableStateOf(false) }
@@ -393,24 +394,7 @@ fun FullScreenLyricsSheet(
                     }
 
                     IconButton(
-                        onClick = {
-                            try {
-                                val shareText = if (sanitizedLyrics != null && sanitizedLyrics.lines.isNotEmpty()) {
-                                    val snippet = sanitizedLyrics.lines.take(8).joinToString("\n") { it.text }
-                                    "${track.title} - ${track.artist}\n\n$snippet\n\n${track.url}"
-                                } else {
-                                    "${track.title} - ${track.artist}: ${track.url}"
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                    type = "text/plain"
-                                }
-                                val chooser = Intent.createChooser(intent, "Bagikan Lirik").apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(chooser)
-                            } catch (_: Exception) {}
-                        },
+                        onClick = { showLyricsMenu = true },
                         modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
@@ -584,89 +568,7 @@ fun FullScreenLyricsSheet(
                             }
                         }
 
-                        item {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(colors.card)
-                                        .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                                        .clickable {
-                                            try {
-                                                val shareText = "${track.title} - ${track.artist}\n${track.url}"
-                                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                                    type = "text/plain"
-                                                }
-                                                val chooser = Intent.createChooser(intent, "Bagikan").apply {
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                context.startActivity(chooser)
-                                            } catch (_: Exception) {}
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Share,
-                                        contentDescription = "Share",
-                                        tint = colors.textPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.player_share),
-                                        style = Typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                        color = colors.textPrimary
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(if (showTranslation) colors.textPrimary else colors.card)
-                                        .border(1.dp, if (showTranslation) colors.textPrimary else colors.border, RoundedCornerShape(20.dp))
-                                        .clickable { showTranslation = !showTranslation }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Translate,
-                                        contentDescription = "Translation",
-                                        tint = if (showTranslation) colors.background else colors.textPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "${stringResource(R.string.player_translate_lyrics)} · ${currentLyricsLanguage.deeplCode.uppercase()}",
-                                        style = Typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                        color = if (showTranslation) colors.background else colors.textPrimary
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(colors.card)
-                                        .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                                        .clickable { showLangPickerDialog = true }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = currentLyricsLanguage.displayName.substringBefore(" ("),
-                                        style = Typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                                        color = colors.textPrimary
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(28.dp))
-                        }
+                        item { Spacer(modifier = Modifier.height(28.dp)) }
                     }
                 }
             }
@@ -679,6 +581,42 @@ fun FullScreenLyricsSheet(
                 onPlayPauseClick = onPlayPauseClick
             )
         }
+    }
+
+    if (showLyricsMenu) {
+        LyricsOptionsSheet(
+            title = track.title,
+            artist = track.artist,
+            thumbnailUrl = track.thumbnailUrlForDisplay(160),
+            translationOn = showTranslation,
+            languageName = currentLyricsLanguage.displayName.substringBefore(" ("),
+            hasRomaji = sanitizedLyrics?.lines?.any { Romanizer.convert(it.text, songJapanese) != null } == true,
+            romajiOn = showRomaji,
+            sourceName = sanitizedLyrics?.source,
+            onToggleTranslation = { showTranslation = !showTranslation },
+            onPickLanguage = { showLangPickerDialog = true },
+            onToggleRomaji = { showRomaji = !showRomaji },
+            onPickSource = { showSourceDialog = true },
+            onShare = {
+                try {
+                    val shareText = if (sanitizedLyrics != null && sanitizedLyrics.lines.isNotEmpty()) {
+                        val snippet = sanitizedLyrics.lines.take(8).joinToString("\n") { it.text }
+                        "${track.title} - ${track.artist}\n\n$snippet\n\n${track.url}"
+                    } else {
+                        "${track.title} - ${track.artist}: ${track.url}"
+                    }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                        type = "text/plain"
+                    }
+                    val chooser = Intent.createChooser(intent, "Bagikan").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
+                } catch (_: Exception) {}
+            },
+            onDismiss = { showLyricsMenu = false }
+        )
     }
 
     if (showSourceDialog) {
