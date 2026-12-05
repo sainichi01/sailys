@@ -265,9 +265,60 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
         }
     }
 
-    val colors = KuroAppTheme.colors
+    // app-tint
+    val baseColors = KuroAppTheme.colors
+    val appDominant = com.ayashii.kuro.ui.theme.rememberDynamicDominantColor(
+        imageUrl = currentTrack?.thumbnailUrlForDisplay(160),
+        defaultColor = baseColors.card
+    )
+    val colors = remember(baseColors, appDominant) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(
+            android.graphics.Color.argb(
+                255,
+                (appDominant.red * 255f).toInt().coerceIn(0, 255),
+                (appDominant.green * 255f).toInt().coerceIn(0, 255),
+                (appDominant.blue * 255f).toInt().coerceIn(0, 255)
+            ),
+            hsv
+        )
+        val neutral = hsv[1] < 0.08f
+        fun q(v: Float): Float = (Math.round(v * 255f / 12f) * 12f / 255f).coerceIn(0f, 1f)
+        fun quant(c: Color): Color = Color(q(c.red), q(c.green), q(c.blue))
+        if (neutral) {
+            baseColors
+        } else {
+            val h = hsv[0]
+            val sat = (hsv[1] * 1.15f).coerceIn(0f, 1f)
+            val tint = quant(
+                Color(
+                    android.graphics.Color.HSVToColor(
+                        floatArrayOf(h, sat, if (baseColors.isDark) hsv[2].coerceIn(0.45f, 0.80f) else hsv[2].coerceIn(0.75f, 1f))
+                    )
+                )
+            )
+            val accentTint = quant(
+                Color(
+                    android.graphics.Color.HSVToColor(
+                        floatArrayOf(h, minOf(sat, 0.5f), if (baseColors.isDark) 0.95f else 0.28f)
+                    )
+                )
+            )
+            val dk = baseColors.isDark
+            baseColors.copy(
+                background = androidx.compose.ui.graphics.lerp(baseColors.background, tint, if (dk) 0.16f else 0.12f),
+                surface = androidx.compose.ui.graphics.lerp(baseColors.surface, tint, if (dk) 0.22f else 0.16f),
+                card = androidx.compose.ui.graphics.lerp(baseColors.card, tint, if (dk) 0.28f else 0.20f),
+                border = androidx.compose.ui.graphics.lerp(baseColors.border, tint, 0.30f),
+                accent = androidx.compose.ui.graphics.lerp(baseColors.accent, accentTint, 0.60f)
+            )
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.ayashii.kuro.ui.theme.LocalKuroColors provides colors
+        ) {
         Scaffold(
             containerColor = colors.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -472,6 +523,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
                     }
                 }
             }
+        }
         }
 
         val activeBrowseDetails by viewModel.activeBrowseDetails.collectAsState()

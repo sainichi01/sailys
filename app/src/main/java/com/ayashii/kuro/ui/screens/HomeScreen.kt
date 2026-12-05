@@ -260,8 +260,8 @@ fun HomeScreen(
 
     val colors = remember(baseColors, topAmbientTint) {
         baseColors.copy(
-            card = lerp(baseColors.card, topAmbientTint, if (baseColors.isDark) 0.16f else 0.14f),
-            border = lerp(baseColors.border, topAmbientTint, 0.22f)
+            card = baseColors.card,
+            border = baseColors.border
         )
     }
 
