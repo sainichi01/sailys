@@ -223,13 +223,23 @@ fun MiniPlayer(
             }
     ) {
         if (showBlurCover) {
+            val bgContext = androidx.compose.ui.platform.LocalContext.current
+            val bgRequest = remember(track.thumbnailUrlForDisplay(160)) {
+                coil.request.ImageRequest.Builder(bgContext)
+                    .data(track.thumbnailUrlForDisplay(160))
+                    .size(24, 24)
+                    .scale(coil.size.Scale.FILL)
+                    .crossfade(true)
+                    .build()
+            }
             AsyncImage(
-                model = track.thumbnailUrlForDisplay(160),
+                model = bgRequest,
                 contentDescription = null,
                 modifier = Modifier
                     .matchParentSize()
                     .blur(blurRadius.dp),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
             )
             Box(
                 modifier = Modifier
