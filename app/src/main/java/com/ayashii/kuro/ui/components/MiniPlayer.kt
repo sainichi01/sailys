@@ -105,7 +105,7 @@ fun MiniPlayer(
     val vinylOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().vinylCover.collectAsState()
     val blurOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurEnabled.collectAsState()
     val blurRadius by com.ayashii.kuro.data.settings.SettingsManager.getInstance().blurRadius.collectAsState()
-    val glassOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().glassMode.collectAsState()
+    val glassOn = true
     val showBlurCover = blurOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val animatedOffsetX by animateFloatAsState(

@@ -58,7 +58,10 @@ fun LyricsOptionsSheet(
     onToggleRomaji: () -> Unit,
     onPickSource: () -> Unit,
     onShare: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    showJaBack: Boolean = false,
+    jaBackOn: Boolean = false,
+    onToggleJaBack: () -> Unit = {}
 ) {
     val colors = KuroAppTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -127,6 +130,13 @@ fun LyricsOptionsSheet(
                     Icons.Outlined.TextFields, "Romaji", if (romajiOn) "Aktif" else "Mati",
                     romajiOn
                 ) { onToggleRomaji() }
+            }
+            if (showJaBack) {
+                LyricsOptionRow(
+                    Icons.Outlined.Translate, "Terjemah balik ke Jepang",
+                    if (jaBackOn) "Jepang + romaji + Indonesia (mesin)" else "Mati",
+                    jaBackOn
+                ) { onToggleJaBack() }
             }
             LyricsOptionRow(
                 Icons.Outlined.Info, "Sumber lirik", sourceName ?: "Otomatis", null

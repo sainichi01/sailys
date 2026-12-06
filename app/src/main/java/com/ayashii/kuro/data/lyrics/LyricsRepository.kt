@@ -681,6 +681,41 @@ class LyricsRepository(private val context: Context) {
         result
     }
 
+    /**
+     * Terjemah balik: lirik Latin/Inggris -> Jepang (teks utama), Indonesia tetap dari lirik asli.
+     * Romaji dibuat oleh UI dari teks Jepang. Hasil terjemahan MESIN, bukan lirik asli.
+     */
+    suspend fun jaBackLyrics(lyrics: LyricsData): LyricsData = withContext(Dispatchers.IO) {
+        val base = LrcParser.sanitizeLines(lyrics.lines)
+        if (base.isEmpty()) return@withContext lyrics
+        val letters = base.sumOf { l -> l.text.count { it.isLetter() } }
+        val latin = base.sumOf { l -> l.text.count { it in 'A'..'Z' || it in 'a'..'z' } }
+        if (letters == 0 || latin * 100 / letters < 70) return@withContext lyrics
+
+        val idLang = resolveTargetLang()
+        val diskFile = File(diskCacheDir, "${lyrics.trackId}_jaback_${idLang.deeplCode}.json")
+        if (diskFile.exists()) {
+            try {
+                val cached = parseLyricsJson(diskFile.readText())
+                if (cached != null && cached.lines.isNotEmpty()) return@withContext cached
+            } catch (_: Exception) {}
+        }
+
+        val ja = translateLinesCodes(base, "ja", "ja")
+        if (ja.none { !it.translation.isNullOrBlank() }) return@withContext lyrics
+        val idLines = if (base.any { !it.translation.isNullOrBlank() }) base else translateLines(base, idLang)
+        val merged = ja.mapIndexed { i, l ->
+            l.copy(
+                text = l.translation?.takeIf { it.isNotBlank() } ?: l.text,
+                translation = idLines.getOrNull(i)?.translation,
+                words = null
+            )
+        }
+        val result = lyrics.copy(lines = merged)
+        try { diskFile.writeText(serializeLyricsJson(result)) } catch (_: Exception) {}
+        result
+    }
+
     private val DEEPL_ENDPOINTS = listOf(
         "https://oneshot.fal.free.deepl.com/v1/translate",
         "https://oneshot.kef.free.deepl.com/v1/translate"
@@ -691,12 +726,15 @@ class LyricsRepository(private val context: Context) {
         return translateLines(lines, resolveTargetLang())
     }
 
-    private fun translateLines(lines: List<LyricLine>, targetLang: LyricsLanguage): List<LyricLine> {
+    private fun translateLines(lines: List<LyricLine>, targetLang: LyricsLanguage): List<LyricLine> =
+        translateLinesCodes(lines, targetLang.deeplCode, targetLang.googleCode)
+
+    private fun translateLinesCodes(lines: List<LyricLine>, deeplCode: String, googleCode: String): List<LyricLine> {
         val cleanInput = LrcParser.sanitizeLines(lines)
         if (cleanInput.isEmpty()) return emptyList()
 
         val rawTexts = cleanInput.map { it.text }
-        val payload = com.ayashii.kuro.data.native.KuroNativeCore.buildDeepLRequestPayload(rawTexts, targetLang.deeplCode)
+        val payload = com.ayashii.kuro.data.native.KuroNativeCore.buildDeepLRequestPayload(rawTexts, deeplCode)
 
         for (endpoint in DEEPL_ENDPOINTS) {
             try {
@@ -730,7 +768,7 @@ class LyricsRepository(private val context: Context) {
                 "[[[$idx]]] ${line.text}"
             }.joinToString("\n")
 
-            val formBody = ("client=gtx&sl=auto&tl=${targetLang.googleCode}&dt=t&q=" + encode(textToTranslate))
+            val formBody = ("client=gtx&sl=auto&tl=${googleCode}&dt=t&q=" + encode(textToTranslate))
                 .toRequestBody("application/x-www-form-urlencoded".toMediaType())
 
             val req = Request.Builder()

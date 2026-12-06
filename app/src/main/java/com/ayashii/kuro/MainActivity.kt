@@ -266,7 +266,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
     }
 
     // app-tint
-    val glassOn by com.ayashii.kuro.data.settings.SettingsManager.getInstance().glassMode.collectAsState()
+    val glassOn = true
     val baseColors = KuroAppTheme.colors
     val appDominant = com.ayashii.kuro.ui.theme.rememberDynamicDominantColor(
         imageUrl = currentTrack?.thumbnailUrlForDisplay(160),
@@ -513,6 +513,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(bottom = 8.dp)
                         ) {
                             MiniPlayerContainer(
                                 viewModel = viewModel,

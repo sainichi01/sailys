@@ -118,8 +118,27 @@ fun FullScreenLyricsSheet(
         )
     }
 
-    val sanitizedLyrics = remember(lyricsData) {
-        lyricsData?.let { data ->
+    val jaSettings = remember { SettingsManager.getInstance() }
+    val jaBackOn by jaSettings.jaBackMode.collectAsState()
+    val originalJapanese = remember(lyricsData) {
+        lyricsData?.lines?.any { Romanizer.hasKana(it.text) } == true
+    }
+    var jaBackData by remember(lyricsData) { mutableStateOf<com.ayashii.kuro.data.lyrics.LyricsData?>(null) }
+    LaunchedEffect(lyricsData, jaBackOn) {
+        jaBackData = null
+        val src = lyricsData
+        if (jaBackOn && src != null && src.lines.isNotEmpty() && !originalJapanese) {
+            jaBackData = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    viewModel.lyricsRepository.jaBackLyrics(src)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val sanitizedLyrics = remember(lyricsData, jaBackData) {
+        (jaBackData ?: lyricsData)?.let { data ->
             val clean = LrcParser.sanitizeLines(data.lines)
             data.copy(lines = clean)
         }
@@ -596,6 +615,9 @@ fun FullScreenLyricsSheet(
             onToggleTranslation = { showTranslation = !showTranslation },
             onPickLanguage = { showLangPickerDialog = true },
             onToggleRomaji = { showRomaji = !showRomaji },
+            showJaBack = !originalJapanese,
+            jaBackOn = jaBackOn,
+            onToggleJaBack = { jaSettings.setJaBackMode(!jaBackOn) },
             onPickSource = { showSourceDialog = true },
             onShare = {
                 try {
