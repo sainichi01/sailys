@@ -119,7 +119,7 @@ fun FullScreenLyricsSheet(
     }
 
     val jaSettings = remember { SettingsManager.getInstance() }
-    val jaBackOn by jaSettings.jaBackMode.collectAsState()
+    val jaBackOn = false // fitur terjemah balik dimatikan
     val originalJapanese = remember(lyricsData) {
         lyricsData?.lines?.any { Romanizer.hasKana(it.text) } == true
     }
@@ -615,7 +615,7 @@ fun FullScreenLyricsSheet(
             onToggleTranslation = { showTranslation = !showTranslation },
             onPickLanguage = { showLangPickerDialog = true },
             onToggleRomaji = { showRomaji = !showRomaji },
-            showJaBack = !originalJapanese,
+            showJaBack = false,
             jaBackOn = jaBackOn,
             onToggleJaBack = { jaSettings.setJaBackMode(!jaBackOn) },
             onPickSource = { showSourceDialog = true },

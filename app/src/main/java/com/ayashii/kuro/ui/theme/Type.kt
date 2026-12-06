@@ -85,11 +85,11 @@ val Typography = Typography(
         fontSize = 13.sp,
         color = Color.Unspecified
     ),
-    labelSmall = TextStyle(
-        fontFamily = UbuntuMonoFontFamily,
-        fontWeight = FontWeight.Bold,
+    labelSmall = TextStyle( // labelSmall-outfit
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.3.sp,
         color = Color.Unspecified
     )
 )

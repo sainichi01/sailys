@@ -474,6 +474,7 @@ fun SettingsDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
 
+
                     val blurOn by settingsManager.blurEnabled.collectAsState()
                     val blurRadius by settingsManager.blurRadius.collectAsState()
                     val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

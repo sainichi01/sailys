@@ -513,7 +513,7 @@ fun MainAppScreen(viewModel: MusicViewModel, onPageChanged: (Int) -> Unit = {}) 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 8.dp)
+                                .padding(bottom = 6.dp)
                         ) {
                             MiniPlayerContainer(
                                 viewModel = viewModel,
